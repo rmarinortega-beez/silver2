@@ -1,6 +1,7 @@
 :root {
-  --body-font-family: 'Roboto', 'Helvetica Neue Light', 'Helvetica Neue', Helvetica, Arial,
-    'Lucida Grande', sans-serif;
+  --body-font-family: 'Roboto', system-ui, 'Helvetica Neue Light', 'Helvetica Neue', Helvetica,
+    Arial, 'Lucida Grande', sans-serif;
+  --mat-toolbar-title-text-font: var(--body-font-family);
   --code-font-family: 'Roboto Mono', monospace;
   --gutter: 1rem;
   --sidenav-width: 15rem;

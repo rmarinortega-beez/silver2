@@ -1,9 +1,9 @@
 {
-  "name": "ng-matero",
-  "version": "0.0.0-NOT-USED",
+  "name": "silver2",
+  "version": "0.1.0",
   "engines": {
-    "yarn": ">=1.22.0 <2",
-    "npm": "Please use Yarn instead of NPM to install dependencies"
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0",
+    "yarn": ">=1.22.0 <2"
   },
   "scripts": {
     "ng": "ng",
@@ -12,18 +12,12 @@
     "test:ci": "ng test --watch=false --coverage",
     "e2e": "ng e2e",
     "build": "ng build",
-    "build:schematics": "npm run copy:schematics && cd schematics && npm run build && cd .. && npm run build:starter",
-    "build:starter": "gulp --gulpfile gulpfile.js",
-    "copy:schematics": "npm run clean:schematics && cpr schematics dist/schematics",
-    "clean:schematics": "rimraf dist/schematics",
     "lint": "ng lint --fix && npm run lint:scss",
     "lint:ts": "eslint \"src/**/*.ts\" --fix",
     "lint:scss": "stylelint \"src/**/*.scss\" --fix",
-    "deploy": "npm run build && ng deploy",
-    "publish": "npm run build:schematics && cd dist/schematics && npm publish",
     "prepare": "is-ci || husky",
     "analyze": "ng build --stats-json && npm run analyze:bundle",
-    "analyze:bundle": "esbuild-visualizer --metadata dist/ng-matero/browser-stats.json --filename=dist/ng-matero/browser-stats.html"
+    "analyze:bundle": "esbuild-visualizer --metadata dist/silver2/browser-stats.json --filename=dist/silver2/browser-stats.html"
   },
   "private": true,
   "dependencies": {
@@ -44,7 +38,6 @@
     "@ngx-translate/core": "^18.0.0",
     "@ngx-translate/http-loader": "^18.0.0",
     "@ngxpert/hot-toast": "^7.0.0",
-    "angular-in-memory-web-api": "~0.22.0",
     "apexcharts": "^7.6.0",
     "base64-js": "^1.5.1",
     "date-fns": "^4.1.0",
@@ -67,13 +60,9 @@
     "@types/node": "^26.6.0",
     "@vitest/browser-playwright": "^5.0.2",
     "@vitest/coverage-v8": "^5.0.2",
-    "angular-cli-ghpages": "^3.1.0",
     "angular-eslint": "^22.5.0",
-    "cpr": "^3.0.1",
     "esbuild-visualizer": "^0.7.0",
     "eslint": "^10.11.0",
-    "gulp": "^5.0.0",
-    "gulp-each": "^0.5.0",
     "husky": "^9.1.6",
     "is-ci": "^4.1.0",
     "istanbul-lib-instrument": "^6.0.3",
@@ -83,7 +72,6 @@
     "playwright": "^1.63.0",
     "playwright-ng-schematics": "^22.1.2",
     "prettier": "^3.9.0",
-    "rimraf": "^6.0.0",
     "stylelint": "^17.15.0",
     "stylelint-config-recess-order": "^7.8.0",
     "stylelint-config-recommended-scss": "^17.0.0",

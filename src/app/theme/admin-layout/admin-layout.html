@@ -13,7 +13,6 @@
   @if (options.showHeader && options.headerPos === 'above') {
     <app-header
       (toggleSidenav)="sidenav.toggle()"
-      (toggleSidenavNotice)="sidenavNotice.toggle()"
       [showBranding]="true"
     />
   }
@@ -28,16 +27,11 @@
     >
       <app-sidebar
         [showToggle]="!isOver"
-        [showUser]="options.showUserPanel"
         [showHeader]="options.headerPos !== 'above'"
         [toggleChecked]="options.sidenavCollapsed"
         (toggleCollapsed)="toggleCollapsed()"
         (closeSidenav)="sidenav.close()"
       />
-    </mat-sidenav>
-
-    <mat-sidenav #sidenavNotice position="end" mode="over">
-      <app-sidebar-notice />
     </mat-sidenav>
 
     <mat-sidenav-content #content class="matero-content">
@@ -46,7 +40,6 @@
           [showToggle]="!options.sidenavCollapsed && options.navPos !== 'top'"
           [showBranding]="options.navPos === 'top'"
           (toggleSidenav)="sidenav.toggle()"
-          (toggleSidenavNotice)="sidenavNotice.toggle()"
         />
       }
 
@@ -60,6 +53,6 @@
     </mat-sidenav-content>
   </mat-sidenav-container>
 
-  <!-- Demo purposes only -->
+  <!-- Keep layout and theme settings available for future applications. -->
   <app-customizer (optionsChange)="updateOptions($event)" />
 </div>

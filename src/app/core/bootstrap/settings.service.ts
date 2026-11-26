@@ -9,7 +9,7 @@ import { AppSettings, AppTheme, defaults } from '../settings';
 
 @Service()
 export class SettingsService {
-  private readonly key = 'ng-matero-settings';
+  private readonly key = 'silver2-settings';
 
   private readonly document = inject(DOCUMENT);
   private readonly translate = inject(TranslateService);
@@ -73,6 +73,9 @@ export class SettingsService {
     if (theme) {
       this.setOptions({ theme });
     }
+    this.document
+      .querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+      ?.setAttribute('content', this.options.theme === 'auto' ? 'light dark' : this.options.theme);
     if (this.getThemeColor() === 'dark') {
       this.htmlElement.classList.add('theme-dark');
     } else {

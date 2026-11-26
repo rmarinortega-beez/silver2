@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "ng-matero": {
+    "silver2": {
       "root": "",
       "sourceRoot": "src",
       "projectType": "application",
@@ -15,7 +15,7 @@
             "allowedCommonJsDependencies": [
               "base64-js"
             ],
-            "outputPath": "dist/ng-matero",
+            "outputPath": "dist/silver2",
             "index": "src/index.html",
             "browser": "src/main.ts",
             "polyfills": [],
@@ -52,7 +52,7 @@
                 }
               ],
               "outputHashing": "all",
-              "baseHref": "/ng-matero/"
+              "baseHref": "/"
             },
             "development": {
               "optimization": false,
@@ -65,15 +65,14 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "ng-matero:build",
-            "proxyConfig": "proxy.config.js"
+            "buildTarget": "silver2:build"
           },
           "configurations": {
             "production": {
-              "buildTarget": "ng-matero:build:production"
+              "buildTarget": "silver2:build:production"
             },
             "development": {
-              "buildTarget": "ng-matero:build:development"
+              "buildTarget": "silver2:build:development"
             }
           },
           "defaultConfiguration": "development"
@@ -81,7 +80,7 @@
         "extract-i18n": {
           "builder": "@angular/build:extract-i18n",
           "options": {
-            "buildTarget": "ng-matero:build"
+            "buildTarget": "silver2:build"
           }
         },
         "test": {
@@ -96,11 +95,11 @@
         "e2e": {
           "builder": "playwright-ng-schematics:playwright",
           "options": {
-            "devServerTarget": "ng-matero:serve"
+            "devServerTarget": "silver2:serve"
           },
           "configurations": {
             "production": {
-              "devServerTarget": "ng-matero:serve:production"
+              "devServerTarget": "silver2:serve:production"
             }
           }
         },
@@ -111,13 +110,6 @@
               "src/**/*.ts",
               "src/**/*.html"
             ]
-          }
-        },
-        "deploy": {
-          "builder": "angular-cli-ghpages:deploy",
-          "options": {
-            "baseHref": "/ng-matero/",
-            "remote": "origin"
           }
         }
       }

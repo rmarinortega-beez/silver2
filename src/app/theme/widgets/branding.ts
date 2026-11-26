@@ -4,9 +4,8 @@ import { Component, input } from '@angular/core';
   selector: 'app-branding',
   template: `
     <a class="branding" href="/">
-      <img src="images/matero.png" class="branding-logo" alt="logo" />
       @if (showName()) {
-        <span class="branding-name">MATERO</span>
+        <span class="branding-name">Silver2</span>
       }
     </a>
   `,
@@ -18,12 +17,6 @@ import { Component, input } from '@angular/core';
       text-decoration: none;
       white-space: nowrap;
       color: inherit;
-      border-radius: 50rem;
-    }
-
-    .branding-logo {
-      width: 2rem;
-      height: 2rem;
       border-radius: 50rem;
     }
 

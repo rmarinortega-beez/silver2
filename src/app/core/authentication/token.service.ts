@@ -9,7 +9,7 @@ import { TokenFactory } from './token-factory.service';
 
 @Service()
 export class TokenService implements OnDestroy {
-  private readonly key = 'ng-matero-token';
+  private readonly key = 'silver2-token';
 
   private readonly store = inject(LocalStorageService);
   private readonly factory = inject(TokenFactory);

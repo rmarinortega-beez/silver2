@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TokenService, User } from '@core/authentication';
 import { LocalStorageService, MemoryStorageService } from '@shared';
-import { STATUS } from 'angular-in-memory-web-api';
 import { vi } from 'vitest';
 import { BASE_URL } from './base-url-interceptor';
 import { tokenInterceptor } from './token-interceptor';
@@ -88,26 +87,26 @@ describe('TokenInterceptor', () => {
     init('', 'token');
     vi.spyOn(tokenService, 'clear');
 
-    mockRequest('/user', {}, { status: STATUS.UNAUTHORIZED, statusText: 'Unauthorized' });
+    mockRequest('/user', {}, { status: 401, statusText: 'Unauthorized' });
 
     expect(tokenService.clear).toHaveBeenCalled();
   });
 
-  it('should navigate /auth/login when api url is /auth/logout and token is valid', () => {
+  it('should navigate home when api url is /auth/logout and token is valid', () => {
     init('', 'token');
     const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     mockRequest('/auth/logout');
 
-    expect(navigateByUrl).toHaveBeenCalledWith('/auth/login');
+    expect(navigateByUrl).toHaveBeenCalledWith('/home');
   });
 
-  it('should navigate /auth/login when api url is /auth/logout and token is invalid', () => {
+  it('should navigate home when api url is /auth/logout and token is invalid', () => {
     init('', '');
     const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     mockRequest('/auth/logout');
 
-    expect(navigateByUrl).toHaveBeenCalledWith('/auth/login');
+    expect(navigateByUrl).toHaveBeenCalledWith('/home');
   });
 });

@@ -29,7 +29,7 @@ describe('authGuard function unit test', () => {
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([
-          { path: 'dashboard', component: Dummy, canActivate: [authGuard] },
+          { path: 'protected', component: Dummy, canActivate: [authGuard] },
           { path: 'auth/login', component: Dummy },
         ]),
       ],

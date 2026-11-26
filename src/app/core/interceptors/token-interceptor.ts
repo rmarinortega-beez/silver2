@@ -21,11 +21,11 @@ export function tokenInterceptor(req: HttpRequest<unknown>, next: HttpHandlerFn)
 
   const handler = () => {
     if (req.url.includes('/auth/logout')) {
-      router.navigateByUrl('/auth/login');
+      router.navigateByUrl('/home');
     }
 
     if (router.url.includes('/auth/login')) {
-      router.navigateByUrl('/dashboard');
+      router.navigateByUrl('/home');
     }
   };
 
