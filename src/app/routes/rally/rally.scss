@@ -660,6 +660,131 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+.deployment-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.6rem 1rem;
+  padding: 0.85rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.5rem;
+}
+
+.deployment-panel legend {
+  padding-inline: 0.25rem;
+  font-weight: 700;
+}
+
+.deployment-panel > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.deployment-option {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  min-block-size: 3rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.4rem;
+}
+
+.deployment-option input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--mat-sys-primary);
+}
+
+.deployment-option > span:first-of-type {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.deployment-option small {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.deployment-option [role='status'] {
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+}
+
+.story-milestones {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.5rem;
+}
+
+.story-milestones > header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.story-milestones h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.story-milestones header p,
+.story-milestones > p {
+  margin: 0.25rem 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.milestone-chip-list,
+.milestone-search-results {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.milestone-chip-list li,
+.milestone-search-results li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0.45rem;
+  background: var(--mat-sys-surface-container-low);
+  border-radius: 0.35rem;
+}
+
+.milestone-chip-list li > span,
+.milestone-search-results li > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.milestone-search {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.milestone-search > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.milestone-search input {
+  flex: 1 1 14rem;
+  min-block-size: 2.75rem;
+  padding-inline: 0.65rem;
+  font: inherit;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 0.35rem;
+}
+
 .story-detail-properties {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

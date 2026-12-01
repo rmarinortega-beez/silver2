@@ -1,0 +1,275 @@
+.release-page {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 90rem;
+  padding: clamp(1rem, 2vw, 2rem);
+  margin-inline: auto;
+}
+
+.page-heading,
+.package-heading,
+.story-list li,
+.story-actions,
+.dialog-actions,
+.form-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.page-heading {
+  align-items: flex-start;
+}
+
+.page-heading h1,
+.page-heading p:not(.eyebrow),
+h2,
+p {
+  margin-block: 0;
+}
+
+.page-heading h1 {
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.page-heading p:not(.eyebrow) {
+  max-width: 66ch;
+  margin-block-start: 0.4rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.eyebrow {
+  margin-block: 0 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--mat-sys-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.project-panel,
+.filters-card,
+.candidates-card,
+.create-card,
+.package-card,
+.empty-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.project-panel {
+  grid-template-columns: minmax(12rem, 22rem) 1fr;
+  align-items: center;
+}
+
+.project-panel p {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+label,
+legend {
+  font-weight: 600;
+}
+
+input:not([type='checkbox']),
+select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.5rem;
+}
+
+form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.form-row > div {
+  display: grid;
+  flex: 1;
+  gap: 0.4rem;
+}
+
+.release-layout {
+  display: grid;
+  grid-template-columns: minmax(18rem, 0.85fr) minmax(24rem, 1.4fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.planning-column,
+.packages-column {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
+}
+
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-block-end: 0.5rem;
+}
+
+.filter-option {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  font-weight: 400;
+}
+
+.filter-option input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--mat-sys-primary);
+}
+
+.story-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.story-list li {
+  align-items: flex-start;
+  padding-block-start: 0.75rem;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.story-copy {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.story-copy strong {
+  overflow-wrap: anywhere;
+}
+
+.story-copy span,
+.package-select span,
+.empty-state,
+.package-heading time {
+  font-size: 0.875rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.package-card {
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.package-card.selected {
+  border-color: var(--mat-sys-primary);
+}
+
+.package-select {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.story-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.story-actions select {
+  width: auto;
+  min-width: 9rem;
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  background: var(--mat-sys-surface-container);
+  border-inline-start: 0.25rem solid var(--mat-sys-primary);
+}
+
+.notice.error,
+.warning {
+  color: var(--mat-sys-error);
+}
+
+.confirm-dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-high);
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.24);
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.48);
+}
+
+.confirm-dialog p {
+  margin-block-start: 0.75rem;
+}
+
+.dialog-actions {
+  justify-content: flex-end;
+  margin-block-start: 1.5rem;
+}
+
+@media (width <= 56rem) {
+  .release-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width <= 38rem) {
+  .release-page {
+    padding: 0.75rem;
+  }
+
+  .page-heading,
+  .package-heading,
+  .story-list li,
+  .project-panel {
+    align-items: flex-start;
+  }
+
+  .page-heading,
+  .story-list li {
+    flex-direction: column;
+  }
+
+  .project-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

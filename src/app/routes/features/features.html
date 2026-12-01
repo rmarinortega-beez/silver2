@@ -1,0 +1,272 @@
+<section class="features-page" aria-labelledby="features-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">{{ 'features.eyebrow' | translate }}</p>
+      <h1 id="features-title">{{ 'features.title' | translate }}</h1>
+      <p>{{ 'features.description' | translate }}</p>
+    </div>
+    <div class="page-actions">
+      <button mat-stroked-button type="button" (click)="exportFiltered()" [disabled]="loading() || !selectedProjectId()">
+        {{ 'features.export' | translate }}
+      </button>
+      <button mat-stroked-button type="button" (click)="load()" [disabled]="loading() || !selectedProjectId()">
+        {{ (loading() ? 'features.refreshing' : 'features.refresh') | translate }}
+      </button>
+    </div>
+  </header>
+
+  @if (loadingProjects()) {
+    <p role="status">{{ 'features.loadingProjects' | translate }}</p>
+  } @else if (error()) {
+    <div class="notice error" role="alert">
+      <span>{{ error() }}</span>
+      <button mat-button type="button" (click)="selectedProjectId() ? load() : loadProjects()">
+        {{ 'features.retry' | translate }}
+      </button>
+    </div>
+  } @else if (!projects().length) {
+    <mat-card appearance="outlined" class="empty-card">
+      <h2>{{ 'features.noProjectsTitle' | translate }}</h2>
+      <p>{{ 'features.noProjects' | translate }}</p>
+    </mat-card>
+  } @else {
+    <mat-card appearance="outlined" class="workspace">
+      <div class="toolbar">
+        <label class="project-field" for="features-project">
+          <span>{{ 'features.project' | translate }}</span>
+          <select
+            id="features-project"
+            [value]="selectedProjectId()"
+            [disabled]="loading()"
+            (change)="selectProject($any($event.target).value)"
+          >
+            @for (project of projects(); track project.id) {
+              <option [value]="project.id">{{ project.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="search-field" for="features-search">
+          <span>{{ 'features.search' | translate }}</span>
+          <input
+            id="features-search"
+            type="search"
+            [ngModel]="search()"
+            (ngModelChange)="search.set($event)"
+            [placeholder]="'features.searchHint' | translate"
+          />
+        </label>
+        <div class="view-toggle" role="group" [attr.aria-label]="'features.view' | translate">
+          <button
+            mat-stroked-button
+            type="button"
+            [attr.aria-pressed]="!boardView()"
+            (click)="boardView.set(false)"
+          >{{ 'features.list' | translate }}</button>
+          <button
+            mat-stroked-button
+            type="button"
+            [attr.aria-pressed]="boardView()"
+            (click)="boardView.set(true)"
+          >{{ 'features.board' | translate }}</button>
+        </div>
+      </div>
+
+      <div class="filters">
+        <fieldset>
+          <legend>{{ 'features.storyStates' | translate }}</legend>
+          @for (state of stateOptions; track state) {
+            <label>
+              <input
+                type="checkbox"
+                [checked]="selectedStates().includes(state)"
+                (change)="toggleStoryState(state)"
+              />
+              {{ state }}
+            </label>
+          }
+        </fieldset>
+        <fieldset>
+          <legend>{{ 'features.assignees' | translate }}</legend>
+          @for (assignee of assigneeOptions(); track assignee) {
+            <label>
+              <input
+                type="checkbox"
+                [checked]="selectedAssignees().includes(assignee)"
+                (change)="toggleAssignee(assignee)"
+              />
+              {{ assignee }}
+            </label>
+          }
+        </fieldset>
+        <fieldset>
+          <legend>{{ 'features.featureProgress' | translate }}</legend>
+          @for (status of featureStatusOptions; track status) {
+            <label>
+              <input
+                type="checkbox"
+                [checked]="selectedFeatureStatuses().includes(status)"
+                (change)="toggleFeatureStatus(status)"
+              />
+              {{ statusLabel(status) }}
+            </label>
+          }
+        </fieldset>
+        @if (milestones().length) {
+          <fieldset>
+            <legend>{{ 'features.milestones' | translate }}</legend>
+            @for (milestone of milestones(); track milestoneId(milestone)) {
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="selectedMilestones().includes(milestoneId(milestone))"
+                  (change)="toggleMilestone(milestoneId(milestone))"
+                />
+                {{ milestone.Name ?? milestone.FormattedID }}
+              </label>
+            }
+          </fieldset>
+        }
+        <div class="expand-control">
+          <button mat-button type="button" (click)="toggleAll()">
+            {{ 'features.toggleAll' | translate }}
+          </button>
+          <span>{{ 'features.resultCount' | translate: {
+            features: filteredGroups().length,
+            stories: filteredStoryCount()
+          } }}</span>
+        </div>
+      </div>
+
+      @if (notice()) {
+        <p class="notice" role="status">{{ notice() }}</p>
+      }
+      @if (loading()) {
+        <p class="empty-state" role="status">{{ 'features.loading' | translate }}</p>
+      } @else if (!filteredGroups().length) {
+        <p class="empty-state">{{ 'features.noResults' | translate }}</p>
+      } @else {
+        <div class="feature-list" [class.board-view]="boardView()">
+          @for (group of filteredGroups(); track group.feature._ref) {
+            <section class="feature-group">
+              <header class="feature-heading">
+                <button
+                  mat-button
+                  type="button"
+                  class="feature-toggle"
+                  [attr.aria-expanded]="expanded().has(group.feature._ref ?? '')"
+                  (click)="toggleFeature(group.feature._ref ?? '')"
+                >
+                  <span class="feature-id">{{ group.feature.FormattedID }}</span>
+                  <strong>{{ group.feature.Name }}</strong>
+                  <span class="feature-progress" [attr.data-tone]="statusTone(group)">
+                    {{ statusLabel(statusTone(group)) }}
+                  </span>
+                  <span class="story-count">{{ group.stories.length }}</span>
+                </button>
+              </header>
+              @if (expanded().has(group.feature._ref ?? '')) {
+                @if (boardView()) {
+                  <div class="board-columns">
+                    @for (state of stateOptions; track state) {
+                      <section class="board-column" [attr.aria-label]="state">
+                        <h3>{{ state }} <span>{{ group.stories.filter(story => (story.ScheduleState ?? 'New') === state).length }}</span></h3>
+                        @for (story of group.stories; track story.ObjectID) {
+                          @if ((story.ScheduleState ?? 'New') === state) {
+                            <article class="story-card">
+                              <button mat-button type="button" class="story-title" (click)="openStory(story, storyDetailsDialog)">
+                                <span>{{ story.FormattedID }}</span>
+                                <strong>{{ story.Name }}</strong>
+                              </button>
+                              <p>{{ story.c_Assignee?._refObjectName ?? story.Owner?._refObjectName ?? ('features.unassigned' | translate) }}</p>
+                              <label>
+                                {{ 'features.moveToState' | translate }}
+                                <select [value]="story.ScheduleState ?? 'New'" (change)="requestStateChange(story, $any($event.target).value, $any($event.target))">
+                                  @for (option of stateOptions; track option) {
+                                    <option [value]="option">{{ option }}</option>
+                                  }
+                                </select>
+                              </label>
+                            </article>
+                          }
+                        }
+                      </section>
+                    }
+                  </div>
+                } @else {
+                  <ul class="story-list">
+                    @for (story of group.stories; track story.ObjectID) {
+                      <li class="story-row">
+                        <button mat-button type="button" class="story-title" (click)="openStory(story, storyDetailsDialog)">
+                          <span>{{ story.FormattedID }}</span>
+                          <strong>{{ story.Name }}</strong>
+                        </button>
+                        <span class="story-owner">{{ story.c_Assignee?._refObjectName ?? story.Owner?._refObjectName ?? ('features.unassigned' | translate) }}</span>
+                        <span class="story-estimate">{{ story.PlanEstimate ?? '—' }} {{ 'features.points' | translate }}</span>
+                        <label>
+                          <span class="visually-hidden">{{ 'features.stateFor' | translate: { id: story.FormattedID } }}</span>
+                          <select [value]="story.ScheduleState ?? 'New'" (change)="requestStateChange(story, $any($event.target).value, $any($event.target))">
+                            @for (state of stateOptions; track state) {
+                              <option [value]="state">{{ state }}</option>
+                            }
+                          </select>
+                        </label>
+                      </li>
+                    } @empty {
+                      <li class="no-stories">{{ 'features.noStoriesMatch' | translate }}</li>
+                    }
+                  </ul>
+                }
+              }
+            </section>
+          }
+        </div>
+      }
+    </mat-card>
+  }
+</section>
+
+<dialog #storyDetailsDialog class="story-dialog" aria-labelledby="feature-story-title" (close)="closeStory()">
+  @if (selectedStory(); as story) {
+    <header>
+      <div>
+        <p class="eyebrow">{{ story.FormattedID }}</p>
+        <h2 id="feature-story-title">{{ story.Name }}</h2>
+      </div>
+      <button mat-button type="button" autofocus (click)="storyDetailsDialog.close()">
+        {{ 'features.close' | translate }}
+      </button>
+    </header>
+    <p class="story-dialog-state">{{ story.ScheduleState ?? 'New' }}</p>
+    <dl>
+      <div><dt>{{ 'features.owner' | translate }}</dt><dd>{{ story.Owner?._refObjectName ?? ('features.unassigned' | translate) }}</dd></div>
+      <div><dt>{{ 'features.assignee' | translate }}</dt><dd>{{ story.c_Assignee?._refObjectName ?? ('features.unassigned' | translate) }}</dd></div>
+      <div><dt>{{ 'features.estimate' | translate }}</dt><dd>{{ story.PlanEstimate ?? '—' }}</dd></div>
+      <div><dt>{{ 'features.feature' | translate }}</dt><dd>{{ story.Feature?._refObjectName ?? '—' }}</dd></div>
+    </dl>
+    @if (story.Description) {
+      <section><h3>{{ 'features.descriptionLabel' | translate }}</h3><p class="preserve-lines">{{ story.Description }}</p></section>
+    }
+    @if (story.Notes) {
+      <section><h3>{{ 'features.notes' | translate }}</h3><p class="preserve-lines">{{ story.Notes }}</p></section>
+    }
+  }
+</dialog>
+
+<dialog #storyDialog class="confirm-dialog" aria-labelledby="feature-state-confirm-title">
+  @if (pendingStateChange(); as pending) {
+    <h2 id="feature-state-confirm-title">{{ 'features.confirmStateTitle' | translate }}</h2>
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    <p>{{ 'features.confirmStateMessage' | translate: {
+      id: pending.story.FormattedID,
+      state: pending.state
+    } }}</p>
+    <div class="dialog-actions">
+      <button mat-button type="button" autofocus (click)="cancelStateChange()">{{ 'features.cancel' | translate }}</button>
+      <button mat-flat-button type="button" [disabled]="savingState()" (click)="confirmStateChange()">
+        {{ (savingState() ? 'features.saving' : 'features.confirmStateAction') | translate }}
+      </button>
+    </div>
+  }
+</dialog>

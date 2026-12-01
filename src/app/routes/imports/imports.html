@@ -1,0 +1,253 @@
+<section class="imports-page" aria-labelledby="imports-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">WARREN · WORKFLOW</p>
+      <h1 id="imports-title">Markdown imports</h1>
+      <p>Review and validate User Stories before saving or publishing them to Rally.</p>
+    </div>
+    <label class="upload-button">
+      Import Markdown files
+      <input type="file" accept=".md,.markdown,text/markdown" multiple (change)="importFiles($any($event.target).files); $any($event.target).value = ''" />
+    </label>
+  </header>
+
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+
+  @if (loading()) {
+    <p role="status">Loading Warren import inbox…</p>
+  } @else {
+    <mat-card appearance="outlined" class="project-panel">
+      <label for="import-project">Warren project for Rally publication</label>
+      <select id="import-project" name="project" [ngModel]="selectedProjectId()" (ngModelChange)="selectedProjectId.set($event)">
+        <option value="">Select a configured project</option>
+        @for (project of projects(); track project.id) {
+          <option [value]="project.id">{{ project.name }}</option>
+        }
+      </select>
+      @if (project(); as selectedProject) {
+        <p>Rally Project ObjectID · {{ selectedProject.rallyProject }}</p>
+      }
+    </mat-card>
+
+    <div class="imports-layout">
+      <mat-card appearance="outlined" class="inbox-panel">
+        <div class="panel-heading">
+          <div><h2>Inbox</h2><p>{{ items().length }} imported {{ items().length === 1 ? 'file' : 'files' }}</p></div>
+          <label for="import-search">Filter by file name</label>
+          <input id="import-search" name="search" type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+        </div>
+        @if (filteredItems().length) {
+          <ul class="import-list">
+            @for (item of filteredItems(); track item.id) {
+              <li [class.selected]="activeId() === item.id">
+                <button class="import-item" type="button" (click)="selectItem(item)">
+                  <strong>{{ item.fileName }}</strong>
+                  <span>{{ item.definition.operation }} · {{ item.definition.component }} · {{ item.definition.category }}</span>
+                  <span class="status-chip" [class]="item.status">{{ item.status }}</span>
+                  @if (item.rallyId) { <small>{{ item.rallyId }}</small> }
+                </button>
+                <button mat-button type="button" class="delete-button" [attr.aria-label]="'Delete import ' + item.fileName" (click)="requestDelete(item)">Remove</button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="empty-state">
+            <h3>Your Warren inbox is clear</h3>
+            <p>Select .md or .markdown files to validate and prepare a story.</p>
+          </div>
+        }
+      </mat-card>
+
+      @if (activeItem(); as item) {
+        <mat-card appearance="outlined" class="editor-panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">STORY REVIEW</p><h2>{{ item.fileName }}</h2></div>
+          </div>
+
+          @if (item.issues.length) {
+            <div class="validation-box" role="alert">
+              <strong>Resolve these validation issues before publishing</strong>
+              @for (issue of item.issues; track issue) { <p>{{ issue }}</p> }
+            </div>
+          }
+          @for (warning of item.warnings; track warning) {
+            <p class="warning-box">Description guidance: {{ warning }}</p>
+          }
+          @if (item.publicationError) {
+            <div class="validation-box" role="alert"><strong>Publication error</strong><p>{{ item.publicationError }}</p><small>Your edits are preserved. Correct the issue and try again.</small></div>
+          }
+          @if (item.status === 'published') {
+            <div class="published-box" role="status">
+              <strong>{{ item.rallyId }} published successfully</strong>
+              @if (item.rallyUrl) { <a [href]="item.rallyUrl" target="_blank" rel="noreferrer">Open in Rally</a> }
+              @for (warning of item.publicationWarnings ?? []; track warning) { <p>{{ warning }}</p> }
+            </div>
+          }
+
+          <div class="editor-form">
+            <label for="operation">Operation</label>
+            <select id="operation" name="operation" [ngModel]="item.definition.operation"
+              (ngModelChange)="updateDefinition({ operation: $event, rallyId: $event === 'CREATE' ? null : item.definition.rallyId })">
+              <option value="CREATE">Create a User Story</option>
+              <option value="UPDATE">Update an existing User Story</option>
+            </select>
+
+            @if (item.definition.operation === 'UPDATE') {
+              <label for="rally-id">Existing Rally User Story ID</label>
+              <input id="rally-id" name="rallyId" required placeholder="US123456"
+                [ngModel]="item.definition.rallyId ?? ''" (ngModelChange)="updateDefinition({ rallyId: $event || null })" />
+              <div class="inline-search">
+                <input name="storySearch" aria-label="Search User Stories" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="User Story ID or title" />
+                <button mat-stroked-button type="button" [disabled]="busy()" (click)="searchStories()">Find User Story</button>
+              </div>
+              @for (story of stories(); track story._ref) {
+                <button class="result-button" type="button" (click)="chooseStory(story)">
+                  <strong>{{ story.FormattedID }}</strong> {{ story.Name }}
+                </button>
+              }
+            } @else {
+              <div class="field-grid">
+                <div>
+                  <label for="story-feature">Rally Feature</label>
+                  <div class="inline-search">
+                    <input id="story-feature" name="featureSearch" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Feature ID or name" />
+                    <button mat-stroked-button type="button" [disabled]="busy()" (click)="searchFeatures()">Search</button>
+                  </div>
+                  @if (item.definition.feature) {
+                    <p class="selected-value">Selected Feature: {{ item.definition.feature }}</p>
+                  }
+                  @for (feature of features(); track feature._ref) {
+                    <button class="result-button" type="button" (click)="chooseFeature(feature)">
+                      <strong>{{ feature.FormattedID }}</strong> {{ feature.Name }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+
+            <label for="story-owner">Owner</label>
+            <select id="story-owner" name="owner" [ngModel]="item.definition.owner ?? ''"
+              (ngModelChange)="updateDefinition({ owner: $event || null })">
+              <option value="">Use the configured global default</option>
+              @for (person of owners(); track person.rallyUserId) {
+                <option [value]="person.rallyUserId">{{ person.name }}</option>
+              }
+            </select>
+
+            <label for="story-title">Story title</label>
+            <input id="story-title" name="title" required maxlength="200" [ngModel]="item.definition.title"
+              (ngModelChange)="updateDefinition({ title: $event })" />
+
+            <div class="field-grid">
+              <div>
+                <label for="story-component">Component</label>
+                <select id="story-component" name="component" [ngModel]="item.definition.component"
+                  (ngModelChange)="updateDefinition({ component: $event })">
+                  @for (component of components; track component) { <option [value]="component">{{ component }}</option> }
+                </select>
+              </div>
+              <div>
+                <label for="story-category">Category</label>
+                <select id="story-category" name="category" [ngModel]="item.definition.category"
+                  (ngModelChange)="updateDefinition({ category: $event })">
+                  @for (category of categories; track category) { <option [value]="category">{{ category }}</option> }
+                </select>
+              </div>
+            </div>
+
+            <label for="story-description">Description</label>
+            <textarea id="story-description" name="description" rows="4" required [ngModel]="item.definition.description"
+              (ngModelChange)="updateDefinition({ description: $event })"></textarea>
+            <label for="story-notes">Notes</label>
+            <textarea id="story-notes" name="notes" rows="3" [ngModel]="item.definition.notes"
+              (ngModelChange)="updateDefinition({ notes: $event })"></textarea>
+
+            <section class="related-editor" aria-labelledby="tasks-title">
+              <div class="panel-heading"><h3 id="tasks-title">Tasks</h3><button mat-button type="button" (click)="addTask()">Add Task</button></div>
+              @for (task of item.definition.tasks; track $index; let index = $index) {
+                <fieldset class="entity-card">
+                  <legend>Task {{ index + 1 }}</legend>
+                  <label [for]="'task-name-' + index">Task name</label>
+                  <input [id]="'task-name-' + index" [name]="'taskName' + index" required [ngModel]="task.name" (ngModelChange)="updateTask(index, { name: $event })" />
+                  <div class="field-grid">
+                    <div><label [for]="'task-id-' + index">Existing Rally Task ID</label><input [id]="'task-id-' + index" [name]="'taskId' + index" placeholder="Leave blank to create" [ngModel]="task.rallyId ?? ''" (ngModelChange)="updateTask(index, { rallyId: $event || null })" /></div>
+                    <div><label [for]="'task-state-' + index">State</label><select [id]="'task-state-' + index" [name]="'taskState' + index" [ngModel]="task.state" (ngModelChange)="updateTask(index, { state: $event })"><option>Defined</option><option>In-Progress</option><option>Completed</option></select></div>
+                    <div><label [for]="'task-owner-' + index">Owner</label><select [id]="'task-owner-' + index" [name]="'taskOwner' + index" [ngModel]="task.owner ?? ''" (ngModelChange)="updateTask(index, { owner: $event || null })"><option value="">Use default owner</option>@for (person of owners(); track person.rallyUserId) { <option [value]="person.rallyUserId">{{ person.name }}</option> }</select></div>
+                  </div>
+                  <label [for]="'task-description-' + index">Description</label>
+                  <textarea [id]="'task-description-' + index" [name]="'taskDescription' + index" rows="2" [ngModel]="task.description" (ngModelChange)="updateTask(index, { description: $event })"></textarea>
+                  <button mat-button type="button" class="delete-button" (click)="removeTask(index)">Remove Task</button>
+                </fieldset>
+              }
+            </section>
+
+            <section class="related-editor" aria-labelledby="milestones-title">
+              <div class="panel-heading"><h3 id="milestones-title">Milestones</h3></div>
+              <div class="inline-search">
+                <input name="milestoneSearch" aria-label="Search Rally Milestones" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Milestone ID or name" />
+                <button mat-stroked-button type="button" [disabled]="busy()" (click)="searchMilestones()">Search</button>
+              </div>
+              @for (milestone of milestones(); track milestone._ref) {
+                <button class="result-button" type="button" (click)="addMilestone(milestone)">
+                  <strong>{{ milestone.FormattedID }}</strong> {{ milestone.Name }}
+                </button>
+              }
+              <div class="chip-list">
+                @for (milestone of item.definition.milestones; track milestone) {
+                  <button mat-button type="button" (click)="removeMilestone(milestone)">{{ milestone }} ×</button>
+                }
+              </div>
+            </section>
+
+            <section class="related-editor" aria-labelledby="criteria-title">
+              <div class="panel-heading"><h3 id="criteria-title">Acceptance criteria</h3><button mat-button type="button" (click)="addCriterion()">Add criterion</button></div>
+              @for (criterion of item.definition.acceptanceCriteria; track $index; let index = $index) {
+                <div class="criterion-row">
+                  <strong>{{ criterion.id }}</strong>
+                  <textarea [name]="'criterion' + index" [attr.aria-label]="'Acceptance criterion ' + criterion.id" rows="2"
+                    [ngModel]="criterion.description" (ngModelChange)="updateCriterion(index, $event)"></textarea>
+                  <button mat-button type="button" class="delete-button" (click)="removeCriterion(index)">Remove</button>
+                </div>
+              }
+            </section>
+          </div>
+
+          <div class="editor-actions">
+            <button mat-stroked-button type="button" [disabled]="busy() || !item.dirty" (click)="load()">Discard local edits</button>
+            <button mat-stroked-button type="button" [disabled]="busy() || !item.dirty" (click)="saveDraft()">Save draft</button>
+            <button mat-flat-button type="button" [disabled]="busy() || item.issues.length > 0" (click)="openPreview()">Review before publishing</button>
+          </div>
+        </mat-card>
+      }
+    </div>
+  }
+
+  <dialog #previewDialog class="confirm-dialog" (cancel)="closePreview()" aria-labelledby="preview-title">
+    <h2 id="preview-title">Review Rally publication</h2>
+    @if (activeItem(); as item) {
+      <p>This will publish <strong>{{ item.definition.title }}</strong> to {{ project()?.name ?? 'the selected project' }}.</p>
+      <dl>
+        <dt>Operation</dt><dd>{{ item.definition.operation }}</dd>
+        <dt>Feature</dt><dd>{{ item.definition.feature ?? 'Not selected' }}</dd>
+        <dt>Tasks</dt><dd>{{ item.definition.tasks.length }}</dd>
+        <dt>Milestones to add</dt><dd>{{ item.definition.milestones.join(', ') || 'None' }}</dd>
+        <dt>Acceptance criteria</dt><dd>{{ item.definition.acceptanceCriteria.length }}</dd>
+      </dl>
+    }
+    <p class="warning-box">Publishing changes Rally data and cannot be undone. Confirm only when the target project and content are correct.</p>
+    <div class="editor-actions">
+      <button mat-button type="button" (click)="closePreview()">Continue editing</button>
+      <button mat-flat-button type="button" [disabled]="busy()" (click)="publish()">Confirm and publish</button>
+    </div>
+  </dialog>
+
+  <dialog #deleteDialog class="confirm-dialog" (cancel)="cancelDelete()" aria-labelledby="delete-title">
+    <h2 id="delete-title">Remove import?</h2>
+    <p>Remove <strong>{{ pendingDelete()?.fileName }}</strong> from Warren's managed inbox? This does not delete any Rally item.</p>
+    <div class="editor-actions">
+      <button mat-button type="button" (click)="cancelDelete()">Cancel</button>
+      <button mat-flat-button type="button" class="delete-button" [disabled]="busy()" (click)="confirmDelete()">Remove import</button>
+    </div>
+  </dialog>
+</section>

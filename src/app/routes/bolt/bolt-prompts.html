@@ -1,0 +1,340 @@
+<section class="bolt-prompts-page" aria-labelledby="bolt-prompts-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">{{ 'boltPrompts.eyebrow' | translate }}</p>
+      <h1 id="bolt-prompts-title">{{ 'boltPrompts.title' | translate }}</h1>
+      <p>{{ 'boltPrompts.description' | translate }}</p>
+    </div>
+    <div class="page-actions">
+      <a mat-stroked-button routerLink="/bolt">{{ 'boltPrompts.developmentWorkflows' | translate }}</a>
+      <button mat-stroked-button type="button" [disabled]="loading()" (click)="refresh()">
+        {{ (loading() ? 'boltPrompts.refreshing' : 'boltPrompts.refresh') | translate }}
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="message" role="status">{{ notice() }}</p>
+  }
+
+  <div class="prompt-layout">
+    <mat-card appearance="outlined" class="prompt-editor">
+      <header class="section-heading">
+        <div>
+          <p class="eyebrow">{{ 'boltPrompts.definition' | translate }}</p>
+          <h2>{{ (editingId() ? 'boltPrompts.editPrompt' : 'boltPrompts.newPrompt') | translate }}</h2>
+          <p>{{ 'boltPrompts.editHelp' | translate }}</p>
+        </div>
+        @if (editingId()) {
+          <button mat-stroked-button type="button" (click)="resetEditor()">
+            {{ 'boltPrompts.newPrompt' | translate }}
+          </button>
+        }
+      </header>
+      <form (submit)="savePrompt($event)">
+        <label for="bolt-prompt-name">{{ 'boltPrompts.promptName' | translate }}</label>
+        <input
+          id="bolt-prompt-name"
+          name="name"
+          type="text"
+          maxlength="120"
+          required
+          [ngModel]="name()"
+          (ngModelChange)="name.set($event)"
+        />
+        <label for="bolt-prompt-text">{{ 'boltPrompts.promptText' | translate }}</label>
+        <textarea
+          id="bolt-prompt-text"
+          name="prompt"
+          rows="12"
+          maxlength="100000"
+          required
+          [ngModel]="promptText()"
+          (ngModelChange)="promptText.set($event)"
+        ></textarea>
+        <button mat-flat-button type="submit" [disabled]="busy()">
+          {{ (busy() ? 'boltPrompts.saving' : editingId() ? 'boltPrompts.saveChanges' : 'boltPrompts.createPrompt') | translate }}
+        </button>
+      </form>
+    </mat-card>
+
+    <section class="prompt-catalog" aria-labelledby="bolt-prompt-catalog-title">
+      <header class="section-heading">
+        <div>
+          <p class="eyebrow">{{ 'boltPrompts.savedInBolt' | translate }}</p>
+          <h2 id="bolt-prompt-catalog-title">{{ 'boltPrompts.prompts' | translate }}</h2>
+          <p>{{ 'boltPrompts.catalogHelp' | translate }}</p>
+        </div>
+        <span>{{ prompts().length }}</span>
+      </header>
+      @if (loading()) {
+        <p class="empty-state" role="status">{{ 'boltPrompts.loadingPrompts' | translate }}</p>
+      } @else if (!prompts().length) {
+        <p class="empty-state">{{ 'boltPrompts.noPrompts' | translate }}</p>
+      } @else {
+        <div class="prompt-list">
+          @for (prompt of prompts(); track prompt.id) {
+            <mat-card appearance="outlined" class="prompt-card">
+              <div>
+                <h3>{{ prompt.name }}</h3>
+                <span>{{ 'boltPrompts.versionUpdated' | translate: {
+                  version: prompt.version,
+                  date: formatDate(prompt.updatedAt)
+                } }}</span>
+                <code>{{ prompt.id }}</code>
+              </div>
+              <button mat-stroked-button type="button" [disabled]="busy()" (click)="editPrompt(prompt)">
+                {{ 'boltPrompts.edit' | translate }}
+              </button>
+            </mat-card>
+          }
+        </div>
+      }
+    </section>
+  </div>
+
+  <mat-card appearance="outlined" class="schedule-card">
+    <header>
+      <p class="eyebrow">{{ 'boltPrompts.scheduler' | translate }}</p>
+      <h2>{{ 'boltPrompts.schedulePrompt' | translate }}</h2>
+      <p>{{ 'boltPrompts.scheduleHelp' | translate }}</p>
+    </header>
+    <form (submit)="schedulePrompt($event)">
+      <label for="bolt-prompt-select">{{ 'boltPrompts.prompt' | translate }}</label>
+      <select
+        id="bolt-prompt-select"
+        name="promptId"
+        required
+        [disabled]="!prompts().length"
+        [ngModel]="selectedPromptId()"
+        (ngModelChange)="selectedPromptId.set($event)"
+      >
+        @for (prompt of prompts(); track prompt.id) {
+          <option [value]="prompt.id">{{ prompt.name }}</option>
+        }
+      </select>
+
+      <label for="bolt-recurrence">{{ 'boltPrompts.repeat' | translate }}</label>
+      <select
+        id="bolt-recurrence"
+        name="recurrenceType"
+        [ngModel]="recurrenceType()"
+        (ngModelChange)="recurrenceType.set($event)"
+      >
+        <option value="ONCE">{{ 'boltPrompts.once' | translate }}</option>
+        <option value="DAILY">{{ 'boltPrompts.daily' | translate }}</option>
+        <option value="WEEKLY">{{ 'boltPrompts.weekly' | translate }}</option>
+        <option value="MONTHLY">{{ 'boltPrompts.monthly' | translate }}</option>
+      </select>
+
+      @if (recurrenceType() === 'ONCE') {
+        <label for="bolt-prompt-time">{{ 'boltPrompts.startTime' | translate }}</label>
+        <input
+          id="bolt-prompt-time"
+          name="scheduledAt"
+          type="datetime-local"
+          required
+          [ngModel]="scheduledAt()"
+          (ngModelChange)="scheduledAt.set($event)"
+        />
+      } @else {
+        <label for="bolt-local-time">{{ 'boltPrompts.localTime' | translate }}</label>
+        <input
+          id="bolt-local-time"
+          name="localTime"
+          type="time"
+          required
+          [ngModel]="localTime()"
+          (ngModelChange)="localTime.set($event)"
+        />
+        <label for="bolt-timezone">{{ 'boltPrompts.timezone' | translate }}</label>
+        <input
+          id="bolt-timezone"
+          name="timezone"
+          type="text"
+          required
+          [ngModel]="timezone()"
+          (ngModelChange)="timezone.set($event)"
+        />
+        @if (recurrenceType() === 'WEEKLY') {
+          <fieldset class="weekday-picker">
+            <legend>{{ 'boltPrompts.repeatOn' | translate }}</legend>
+            @for (day of [
+              { value: 'MONDAY', key: 'mon' },
+              { value: 'TUESDAY', key: 'tue' },
+              { value: 'WEDNESDAY', key: 'wed' },
+              { value: 'THURSDAY', key: 'thu' },
+              { value: 'FRIDAY', key: 'fri' },
+              { value: 'SATURDAY', key: 'sat' },
+              { value: 'SUNDAY', key: 'sun' }
+            ]; track day.value) {
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="daysOfWeek().includes(day.value)"
+                  (change)="toggleWeekday(day.value)"
+                />
+                {{ ('boltPrompts.weekdays.' + day.key) | translate }}
+              </label>
+            }
+          </fieldset>
+        }
+        @if (recurrenceType() === 'MONTHLY') {
+          <label for="bolt-monthly-pattern">{{ 'boltPrompts.monthlyPattern' | translate }}</label>
+          <select
+            id="bolt-monthly-pattern"
+            name="monthlyPattern"
+            [ngModel]="monthlyPattern()"
+            (ngModelChange)="monthlyPattern.set($event)"
+          >
+            <option value="DAY_OF_MONTH">{{ 'boltPrompts.dayOfMonth' | translate }}</option>
+            <option value="ORDINAL_WEEKDAY">{{ 'boltPrompts.ordinalWeekday' | translate }}</option>
+          </select>
+          @if (monthlyPattern() === 'DAY_OF_MONTH') {
+            <label for="bolt-day-of-month">{{ 'boltPrompts.day' | translate }}</label>
+            <input
+              id="bolt-day-of-month"
+              name="dayOfMonth"
+              type="number"
+              min="1"
+              max="31"
+              required
+              [ngModel]="dayOfMonth()"
+              (ngModelChange)="dayOfMonth.set($event)"
+            />
+            <p class="form-hint">{{ 'boltPrompts.monthDayFallback' | translate }}</p>
+          } @else {
+            <label for="bolt-ordinal">{{ 'boltPrompts.week' | translate }}</label>
+            <select
+              id="bolt-ordinal"
+              name="ordinal"
+              [ngModel]="ordinal()"
+              (ngModelChange)="ordinal.set($event)"
+            >
+              <option [ngValue]="1">{{ 'boltPrompts.first' | translate }}</option>
+              <option [ngValue]="2">{{ 'boltPrompts.second' | translate }}</option>
+              <option [ngValue]="3">{{ 'boltPrompts.third' | translate }}</option>
+              <option [ngValue]="4">{{ 'boltPrompts.fourth' | translate }}</option>
+              <option [ngValue]="-1">{{ 'boltPrompts.last' | translate }}</option>
+            </select>
+            <label for="bolt-weekday">{{ 'boltPrompts.weekday' | translate }}</label>
+            <select
+              id="bolt-weekday"
+              name="weekday"
+              [ngModel]="weekday()"
+              (ngModelChange)="weekday.set($event)"
+            >
+              @for (day of [
+                { value: 'MONDAY', key: 'monday' },
+                { value: 'TUESDAY', key: 'tuesday' },
+                { value: 'WEDNESDAY', key: 'wednesday' },
+                { value: 'THURSDAY', key: 'thursday' },
+                { value: 'FRIDAY', key: 'friday' },
+                { value: 'SATURDAY', key: 'saturday' },
+                { value: 'SUNDAY', key: 'sunday' }
+              ]; track day.value) {
+                <option [value]="day.value">{{ ('boltPrompts.weekdays.' + day.key) | translate }}</option>
+              }
+            </select>
+          }
+        }
+        <p class="form-hint recurrence-note">{{ 'boltPrompts.recurrenceNote' | translate }}</p>
+      }
+
+      <button mat-flat-button type="submit" [disabled]="busy() || !prompts().length">
+        {{ (busy() ? 'boltPrompts.scheduling' : 'boltPrompts.schedule') | translate }}
+      </button>
+    </form>
+  </mat-card>
+
+  <section class="executions" aria-labelledby="bolt-executions-title">
+    <header class="section-heading">
+      <div>
+        <p class="eyebrow">{{ 'boltPrompts.jobsEyebrow' | translate }}</p>
+        <h2 id="bolt-executions-title">{{ 'boltPrompts.executions' | translate }}</h2>
+        <p>{{ 'boltPrompts.executionsHelp' | translate }}</p>
+      </div>
+      <span>{{ jobs().length }}</span>
+    </header>
+    <div class="job-filters" role="group" [attr.aria-label]="'boltPrompts.jobFilters' | translate">
+      @for (tab of promptTabs; track tab) {
+        <button
+          mat-stroked-button
+          type="button"
+          [attr.aria-pressed]="selectedTab() === tab"
+          (click)="selectedTab.set(tab)"
+        >{{ ('boltPrompts.tabs.' + tab) | translate }} <span>{{ tabCount(tab) }}</span></button>
+      }
+    </div>
+    @if (loading()) {
+      <p class="empty-state" role="status">{{ 'boltPrompts.loadingJobs' | translate }}</p>
+    } @else if (!visibleJobs().length) {
+      <p class="empty-state">{{ ('boltPrompts.emptyJobs.' + selectedTab()) | translate }}</p>
+    } @else {
+      <div class="execution-list">
+        @for (job of visibleJobs(); track job.id) {
+          <mat-card appearance="outlined" class="execution-card">
+            <header>
+              <div>
+                <h3>{{ promptName(job.promptId) }}</h3>
+                <span class="status" [attr.data-status]="job.status">{{ statusLabel(job.status) }}</span>
+              </div>
+              <time [attr.datetime]="job.scheduledAt">{{ formatDate(job.scheduledAt) }}</time>
+            </header>
+            <dl>
+              <div><dt>{{ 'boltPrompts.promptReference' | translate }}</dt><dd><code>{{ job.promptId }}</code></dd></div>
+              <div><dt>{{ 'boltPrompts.repeat' | translate }}</dt><dd>{{ recurrenceLabel(job) }}</dd></div>
+              <div><dt>{{ (job.recurrenceType === 'ONCE' ? 'boltPrompts.scheduledFor' : ['SCHEDULED', 'RUNNING'].includes(job.status) ? 'boltPrompts.nextRun' : 'boltPrompts.lastScheduledRun') | translate }}</dt><dd>{{ formatDate(job.scheduledAt) }}</dd></div>
+              <div><dt>{{ 'boltPrompts.lastRun' | translate }}</dt><dd>{{ job.lastRunAt ? (job.lastRunStatus + ' · ' + formatDate(job.lastRunAt)) : ('boltPrompts.never' | translate) }}</dd></div>
+              <div><dt>{{ 'boltPrompts.executedVersion' | translate }}</dt><dd>{{ job.promptVersion ?? ('boltPrompts.pending' | translate) }}</dd></div>
+              <div><dt>{{ 'boltPrompts.session' | translate }}</dt><dd>{{ job.sessionId ? job.sessionId : ('boltPrompts.notStarted' | translate) }}</dd></div>
+              <div><dt>{{ 'boltPrompts.progress' | translate }}</dt><dd>{{ job.stage ?? job.status }}</dd></div>
+            </dl>
+            @if (job.lastError) {
+              <p class="message error" role="alert">{{ job.lastError }}</p>
+            }
+            @if (job.output) {
+              <details class="execution-output" [open]="isManualRun(job)">
+                <summary>{{ 'boltPrompts.executionResult' | translate }}</summary>
+                <pre>{{ job.output }}</pre>
+              </details>
+            }
+            @if (job.status === 'SCHEDULED') {
+              <div class="execution-actions">
+                <button mat-stroked-button type="button" [disabled]="busy()" (click)="requestRunNow(job)">
+                  {{ 'boltPrompts.runNow' | translate }}
+                </button>
+                <button mat-button type="button" [disabled]="busy()" (click)="requestCancel(job)">
+                  {{ 'boltPrompts.cancelScheduled' | translate }}
+                </button>
+              </div>
+            }
+          </mat-card>
+        }
+      </div>
+    }
+  </section>
+</section>
+
+<dialog #actionDialog class="action-dialog" aria-labelledby="bolt-prompt-action-title" (close)="cancelAction()">
+  @if (pendingAction(); as action) {
+    @if (action.kind === 'run') {
+      <h2 id="bolt-prompt-action-title">{{ 'boltPrompts.confirmRunTitle' | translate }}</h2>
+      <p>{{ 'boltPrompts.confirmRunMessage' | translate: { name: action.name } }}</p>
+    } @else {
+      <h2 id="bolt-prompt-action-title">{{ 'boltPrompts.confirmCancelTitle' | translate }}</h2>
+      <p>{{ 'boltPrompts.confirmCancelMessage' | translate: {
+        name: promptName(action.job.promptId)
+      } }}</p>
+    }
+    <div class="dialog-actions">
+      <button mat-button type="button" autofocus (click)="cancelAction()">{{ 'boltPrompts.dismiss' | translate }}</button>
+      <button mat-flat-button type="button" [disabled]="busy()" (click)="confirmAction()">
+        {{ (busy() ? 'boltPrompts.working' : action.kind === 'run' ? 'boltPrompts.runNow' : 'boltPrompts.cancelScheduled') | translate }}
+      </button>
+    </div>
+  }
+</dialog>

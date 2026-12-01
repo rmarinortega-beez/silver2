@@ -1,0 +1,265 @@
+<section class="release-page" aria-labelledby="release-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">{{ 'releasePlanning.eyebrow' | translate }}</p>
+      <h1 id="release-title">{{ 'releasePlanning.title' | translate }}</h1>
+      <p>{{ 'releasePlanning.description' | translate }}</p>
+    </div>
+    <div class="page-actions">
+      <button mat-button type="button" (click)="exportPackages()" [disabled]="loadingPlan() || !packages().length">
+        {{ 'releasePlanning.exportPackages' | translate }}
+      </button>
+      <button mat-button type="button" (click)="refresh()" [disabled]="loadingPlan() || !selectedProjectId()">
+        {{ (loadingPlan() ? 'releasePlanning.refreshing' : 'releasePlanning.refresh') | translate }}
+      </button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <p role="status">{{ 'releasePlanning.loadingProjects' | translate }}</p>
+  } @else if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+    <button mat-button type="button" (click)="loadProjects()">{{ 'releasePlanning.retry' | translate }}</button>
+  } @else if (!projects().length) {
+    <mat-card class="empty-card">
+      <h2>{{ 'releasePlanning.noProjectsTitle' | translate }}</h2>
+      <p>{{ 'releasePlanning.noProjects' | translate }}</p>
+    </mat-card>
+  } @else {
+    <mat-card class="project-panel">
+      <label for="release-project">{{ 'releasePlanning.project' | translate }}</label>
+      <select
+        id="release-project"
+        [ngModel]="selectedProjectId()"
+        (ngModelChange)="selectProject($event)"
+        name="project"
+      >
+        @for (project of projects(); track project.id) {
+          <option [value]="project.id">{{ project.name }}</option>
+        }
+      </select>
+      @if (selectedProject()) {
+        <p>{{ selectedProject()?.name }}</p>
+      }
+    </mat-card>
+
+    @if (notice()) {
+      <p class="notice" role="status">{{ notice() }}</p>
+    }
+    @if (error()) {
+      <p class="notice error" role="alert">{{ error() }}</p>
+    }
+    @if (loadingPlan()) {
+      <p role="status">{{ 'releasePlanning.loading' | translate }}</p>
+    } @else {
+      <div class="release-layout">
+        <section class="planning-column" aria-labelledby="planning-list-title">
+          <mat-card class="filters-card">
+            <h2 id="planning-list-title">{{ 'releasePlanning.candidatesTitle' | translate }}</h2>
+            <fieldset>
+              <legend>{{ 'releasePlanning.states' | translate }}</legend>
+              @for (state of filterStates; track state) {
+                <label class="filter-option">
+                  <input
+                    type="checkbox"
+                    [checked]="selectedStates().includes(state)"
+                    (change)="toggleState(state)"
+                  />
+                  {{ state }}
+                </label>
+              }
+            </fieldset>
+            <fieldset>
+              <legend>{{ 'releasePlanning.components' | translate }}</legend>
+              @for (component of components; track component) {
+                <label class="filter-option">
+                  <input
+                    type="checkbox"
+                    [checked]="selectedComponents().includes(component)"
+                    (change)="toggleComponent(component)"
+                  />
+                  {{ component }}
+                </label>
+              }
+            </fieldset>
+            <fieldset>
+              <legend>{{ 'releasePlanning.assignees' | translate }}</legend>
+              @for (assignee of assigneeOptions(); track assignee) {
+                <label class="filter-option">
+                  <input
+                    type="checkbox"
+                    [checked]="selectedAssignees().includes(assignee)"
+                    (change)="toggleAssignee(assignee)"
+                  />
+                  {{ assignee }}
+                </label>
+              }
+            </fieldset>
+          </mat-card>
+
+          <mat-card class="candidates-card">
+            <h2>{{ 'releasePlanning.availableStories' | translate }} <span>({{ candidateStories().length }})</span></h2>
+            @if (!candidateStories().length) {
+              <p class="empty-state">{{ 'releasePlanning.noCandidates' | translate }}</p>
+            } @else {
+              <ul class="story-list">
+                @for (entry of candidateStories(); track entry.story.ObjectID) {
+                  <li>
+                    <div class="story-copy">
+                      <strong>{{ entry.story.FormattedID }} · {{ entry.story.Name }}</strong>
+                      <span>{{ entry.feature.FormattedID }} · {{ entry.story.ScheduleState ?? 'New' }} · {{ entry.story.c_Assignee?._refObjectName ?? ('releasePlanning.unassigned' | translate) }}</span>
+                      <span>{{ 'releasePlanning.nextEnvironment' | translate }}: {{ entry.environment }}</span>
+                    </div>
+                    <button
+                      mat-button
+                      type="button"
+                      [disabled]="busy() || !selectedPackage() || selectedPackage()?.status !== 'PLANNED'"
+                      [attr.aria-label]="'releasePlanning.addStory' | translate: { id: entry.story.FormattedID }"
+                      (click)="addStory(entry.story)"
+                    >
+                      {{ 'releasePlanning.add' | translate }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </mat-card>
+        </section>
+
+        <section class="packages-column" aria-labelledby="packages-title">
+          <mat-card class="create-card">
+            <h2 id="packages-title">{{ 'releasePlanning.packagesTitle' | translate }}</h2>
+            <form (ngSubmit)="createPackage()">
+              <label for="release-name">{{ 'releasePlanning.packageName' | translate }}</label>
+              <input id="release-name" name="packageName" required maxlength="120" [ngModel]="packageName()" (ngModelChange)="packageName.set($event)" />
+              <div class="form-row">
+                <div>
+                  <label for="release-environment">{{ 'releasePlanning.environment' | translate }}</label>
+                  <select id="release-environment" name="environment" [ngModel]="packageEnvironment()" (ngModelChange)="packageEnvironment.set($event)">
+                    @for (environment of environments; track environment) {
+                      <option [value]="environment">{{ environment }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label for="release-date">{{ 'releasePlanning.plannedDate' | translate }}</label>
+                  <input id="release-date" type="date" name="plannedAt" [ngModel]="packageDate()" (ngModelChange)="packageDate.set($event)" />
+                </div>
+              </div>
+              <button mat-flat-button type="submit" [disabled]="busy() || !packageName().trim()">
+                {{ 'releasePlanning.createPackage' | translate }}
+              </button>
+            </form>
+          </mat-card>
+
+          @if (!packages().length) {
+            <mat-card class="empty-card">
+              <p class="empty-state">{{ 'releasePlanning.noPackages' | translate }}</p>
+            </mat-card>
+          }
+          @for (releasePackage of packages(); track releasePackage.id) {
+            <mat-card class="package-card" [class.selected]="releasePackage.id === selectedPackageId()">
+              <header class="package-heading">
+                <button class="package-select" type="button" (click)="selectedPackageId.set(releasePackage.id)" [attr.aria-pressed]="releasePackage.id === selectedPackageId()">
+                  <strong>{{ releasePackage.name }}</strong>
+                  <span>{{ releasePackage.environment }} · {{ releasePackage.status }}@if (releasePackage.plannedAt) { · {{ releasePackage.plannedAt }} }</span>
+                </button>
+                @if (releasePackage.status === 'PLANNED') {
+                  <button mat-button type="button" (click)="requestConfirmation('delete', releasePackage)" [disabled]="busy()">
+                    {{ 'releasePlanning.delete' | translate }}
+                  </button>
+                } @else if (releasePackage.deployedAt) {
+                  <time>{{ releasePackage.deployedAt }}</time>
+                }
+              </header>
+              @if (releasePackage.stories.length) {
+                <ul class="story-list package-stories">
+                  @for (story of releasePackage.stories; track story.storyId) {
+                    <li>
+                      <div class="story-copy">
+                        <strong>{{ story.formattedId }}</strong>
+                        <span>{{ story.component }} · {{ story.scheduleState ?? 'New' }} · {{ story.assigneeName ?? ('releasePlanning.unassigned' | translate) }}</span>
+                      </div>
+                      @if (releasePackage.status === 'PLANNED') {
+                        <div class="story-actions">
+                          <select
+                            [attr.aria-label]="'releasePlanning.transferStory' | translate: { id: story.formattedId }"
+                            [ngModel]="''"
+                            (ngModelChange)="transferStory(releasePackage, story.storyId, $event)"
+                            [disabled]="busy()"
+                          >
+                            <option value="">{{ 'releasePlanning.moveTo' | translate }}</option>
+                            @for (target of packages(); track target.id) {
+                              @if (target.id !== releasePackage.id && target.status === 'PLANNED') {
+                                <option [value]="target.id">{{ target.name }}</option>
+                              }
+                            }
+                          </select>
+                          <button mat-button type="button" (click)="removeStory(releasePackage, story.storyId)" [disabled]="busy()">
+                            {{ 'releasePlanning.remove' | translate }}
+                          </button>
+                        </div>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="empty-state">{{ 'releasePlanning.packageEmpty' | translate }}</p>
+              }
+              @if (releasePackage.status === 'PLANNED') {
+                <button mat-flat-button type="button" (click)="requestConfirmation('deploy', releasePackage)" [disabled]="busy() || !releasePackage.stories.length">
+                  {{ 'releasePlanning.deploy' | translate }}
+                </button>
+              }
+            </mat-card>
+          }
+        </section>
+      </div>
+    }
+  }
+
+  <dialog #confirmDialog class="confirm-dialog" (close)="cancelConfirmation()">
+    @if (confirmation(); as pending) {
+      <h2 id="release-confirm-title">
+        {{
+          (pending.action === 'deploy'
+            ? 'releasePlanning.confirmDeployTitle'
+            : pending.action === 'delete'
+              ? 'releasePlanning.confirmDeleteTitle'
+              : 'releasePlanning.confirmAcceptTitle') | translate
+        }}
+      </h2>
+      <p id="release-confirm-description">
+        {{
+          (pending.action === 'deploy'
+            ? 'releasePlanning.confirmDeploy'
+            : pending.action === 'delete'
+              ? 'releasePlanning.confirmDelete'
+              : 'releasePlanning.confirmAcceptStories') | translate: {
+                name: pending.item.name,
+                environment: pending.item.environment,
+                count: pending.item.stories.length
+              }
+        }}
+      </p>
+      @if (pending.action === 'deploy') {
+        <p class="warning">{{ 'releasePlanning.deployWarning' | translate }}</p>
+      }
+      @if (pending.action === 'accept-stories') {
+        <p class="warning">{{ 'releasePlanning.acceptStoriesWarning' | translate }}</p>
+      }
+      <div class="dialog-actions">
+        <button mat-button type="button" autofocus (click)="cancelConfirmation()">{{ 'releasePlanning.cancel' | translate }}</button>
+        <button mat-flat-button type="button" (click)="confirmAction()" [disabled]="busy()">
+          {{
+            (pending.action === 'deploy'
+              ? 'releasePlanning.confirmDeployAction'
+              : pending.action === 'delete'
+                ? 'releasePlanning.confirmDeleteAction'
+                : 'releasePlanning.confirmAcceptAction') | translate
+          }}
+        </button>
+      </div>
+    }
+  </dialog>
+</section>

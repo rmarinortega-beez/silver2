@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -9,10 +9,12 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import {
   RallyFeatureGroup,
+  RallyMilestone,
   RallyProjectConfiguration,
   RallyReference,
   RallyRoster,
   RallyStory,
+  RallyStoryDeployment,
   RallyStoryUpdate,
   RallyTask,
   RallyTaskUpdate,
@@ -55,6 +57,9 @@ interface TaskEditDraft {
 export class Rally implements OnInit {
   private readonly service = inject(WarrenRallyService);
   private readonly translate = inject(TranslateService);
+  private readonly deploymentAcceptanceDialog = viewChild<ElementRef<HTMLDialogElement>>(
+    'deploymentAcceptanceDialog'
+  );
 
   readonly projects = signal<RallyProjectConfiguration[]>([]);
   readonly roster = signal<RallyRoster>({ teams: [], people: [] });
@@ -76,6 +81,7 @@ export class Rally implements OnInit {
   readonly staleSelectedAssignees = signal<string[]>([]);
   readonly dashboardLayoutStatus = signal('');
   readonly stateOptions = ['New', 'Defined', 'In-Progress', 'Completed', 'Accepted'];
+  readonly deploymentEnvironments: RallyStoryDeployment['environment'][] = ['TST', 'PRE', 'PRO'];
   readonly assigneeOptions = computed(() => {
     const assignees = this.groups().flatMap(({ stories }) =>
       stories
@@ -106,12 +112,25 @@ export class Rally implements OnInit {
   readonly taskEditDraft = signal<TaskEditDraft | null>(null);
   readonly taskWriteError = signal('');
   readonly busyTaskId = signal<string | null>(null);
+  readonly storyMilestones = signal<Record<string, RallyMilestone[]>>({});
+  readonly milestoneSearchQuery = signal('');
+  readonly milestoneSearchResults = signal<RallyMilestone[]>([]);
+  readonly milestoneSearchBusy = signal(false);
+  readonly milestoneSaveBusy = signal(false);
+  readonly milestoneError = signal('');
+  private milestoneLoadRequest = 0;
+  private milestoneSearchRequest = 0;
   readonly pendingTaskSave = signal<{
     projectId: string;
     storyId: string;
     task: RallyTask;
     updates: RallyTaskUpdate;
   } | null>(null);
+  readonly pendingDeploymentAcceptance = signal<{
+    projectId: string;
+    story: RallyStory;
+  } | null>(null);
+  readonly busyDeployment = signal('');
 
   readonly selectedProject = computed(
     () => this.projects().find(project => project.id === this.selectedProjectId()) ?? null
@@ -343,6 +362,7 @@ export class Rally implements OnInit {
     this.taskEditDraft.set(null);
     this.pendingTaskSave.set(null);
     this.selectedProjectId.set(projectId);
+    this.storyMilestones.set({});
     this.search.set('');
     this.dashboardEditorOpen.set(false);
     if (projectId) await this.loadGroups(projectId);
@@ -482,11 +502,115 @@ export class Rally implements OnInit {
 
   openStoryDetail(story: RallyStory, dialog: HTMLDialogElement): void {
     this.selectedStoryDetail.set(story);
+    this.milestoneSearchRequest++;
+    this.milestoneSearchBusy.set(false);
+    this.milestoneSearchQuery.set('');
+    this.milestoneSearchResults.set([]);
+    this.milestoneError.set('');
+    void this.loadStoryMilestones(story);
     if (!dialog.open) dialog.showModal();
   }
 
   closeStoryDetail(): void {
     this.selectedStoryDetail.set(null);
+    this.milestoneLoadRequest++;
+    this.milestoneSearchRequest++;
+    this.milestoneSearchResults.set([]);
+  }
+
+  storyMilestoneItems(story: RallyStory): RallyMilestone[] {
+    return this.storyMilestones()[this.storyId(story)] ?? [];
+  }
+
+  async loadStoryMilestones(story: RallyStory): Promise<void> {
+    const projectId = this.selectedProjectId();
+    const id = this.storyId(story);
+    if (!projectId || !id) return;
+    const requestId = ++this.milestoneLoadRequest;
+    this.milestoneError.set('');
+    try {
+      const milestones = await this.service.getStoryMilestones(projectId, id);
+      if (requestId !== this.milestoneLoadRequest) return;
+      this.storyMilestones.update(current => ({ ...current, [id]: milestones }));
+    } catch (error) {
+      if (requestId === this.milestoneLoadRequest) {
+        this.milestoneError.set(this.errorMessage(error));
+      }
+    }
+  }
+
+  async searchStoryMilestones(): Promise<void> {
+    const projectId = this.selectedProjectId();
+    const story = this.selectedStoryDetail();
+    if (!projectId || !story) return;
+    const id = this.storyId(story);
+    const requestId = ++this.milestoneSearchRequest;
+    this.milestoneSearchBusy.set(true);
+    this.milestoneError.set('');
+    try {
+      const results = await this.service.searchMilestones(
+        projectId,
+        this.milestoneSearchQuery().trim()
+      );
+      if (requestId !== this.milestoneSearchRequest) return;
+      const linked = new Set(this.storyMilestoneItems(story).map(item => item.FormattedID));
+      this.milestoneSearchResults.set(
+        results.filter(item => item.FormattedID && !linked.has(item.FormattedID))
+      );
+    } catch (error) {
+      if (requestId === this.milestoneSearchRequest) {
+        this.milestoneError.set(this.errorMessage(error));
+      }
+    } finally {
+      if (requestId === this.milestoneSearchRequest) this.milestoneSearchBusy.set(false);
+    }
+  }
+
+  toggleStoryMilestone(story: RallyStory, milestone: RallyMilestone): void {
+    const storyId = this.storyId(story);
+    const milestoneId = milestone.FormattedID;
+    if (!storyId || !milestoneId) return;
+    const current = this.storyMilestoneItems(story);
+    if (current.some(item => item.FormattedID === milestoneId)) {
+      this.storyMilestones.update(items => ({
+        ...items,
+        [storyId]: current.filter(item => item.FormattedID !== milestoneId),
+      }));
+      return;
+    }
+    this.storyMilestones.update(items => ({
+      ...items,
+      [storyId]: [...current, milestone],
+    }));
+    this.milestoneSearchResults.update(items =>
+      items.filter(item => item.FormattedID !== milestoneId)
+    );
+  }
+
+  async saveStoryMilestones(story: RallyStory): Promise<void> {
+    const projectId = this.selectedProjectId();
+    const id = this.storyId(story);
+    if (!projectId || !id || this.milestoneSaveBusy()) return;
+    this.milestoneSaveBusy.set(true);
+    this.milestoneError.set('');
+    try {
+      const ids = this.storyMilestoneItems(story).flatMap(item =>
+        item.FormattedID ? [item.FormattedID] : []
+      );
+      const updated = await this.service.updateStoryMilestones(projectId, id, ids);
+      this.replaceStory({ ...story, ...updated });
+      this.milestoneSearchResults.set([]);
+      this.notice.set(
+        this.translate.instant('rally.storyMilestones.saved', {
+          id,
+          count: ids.length,
+        })
+      );
+    } catch (error) {
+      this.milestoneError.set(this.errorMessage(error));
+    } finally {
+      this.milestoneSaveBusy.set(false);
+    }
   }
 
   storyDetailDate(value: string | null | undefined): string {
@@ -529,6 +653,96 @@ export class Rally implements OnInit {
 
   storyId(story: RallyStory): string {
     return story.FormattedID ?? (story.ObjectID ? `US${story.ObjectID}` : '');
+  }
+
+  isDeployed(story: RallyStory, environmentName: RallyStoryDeployment['environment']): boolean {
+    return story.deployments?.some(item => item.environment === environmentName) ?? false;
+  }
+
+  async updateStoryDeployment(
+    story: RallyStory,
+    environmentName: RallyStoryDeployment['environment'],
+    deployed: boolean
+  ): Promise<void> {
+    const projectId = this.selectedProjectId();
+    const objectId = story.ObjectID;
+    if (!projectId || !objectId || this.busyDeployment()) return;
+    const storyId = String(objectId);
+    this.busyDeployment.set(`${storyId}:${environmentName}`);
+    this.writeError.set('');
+    this.notice.set('');
+    try {
+      const deployments = await this.service.updateStoryDeployment(
+        projectId,
+        storyId,
+        environmentName,
+        deployed
+      );
+      const updated = { ...story, deployments };
+      this.replaceStory(updated);
+      this.notice.set(
+        this.translate.instant(
+          deployed ? 'rally.deployments.marked' : 'rally.deployments.unmarked',
+          { id: this.storyId(story), environment: environmentName }
+        )
+      );
+      if (deployed && environmentName === 'PRO' && story.ScheduleState !== 'Accepted') {
+        this.pendingDeploymentAcceptance.set({ projectId, story: updated });
+        queueMicrotask(() => {
+          const dialog = this.deploymentAcceptanceDialog()?.nativeElement;
+          if (dialog && !dialog.open) dialog.showModal();
+        });
+      }
+    } catch (error) {
+      this.writeError.set(this.errorMessage(error));
+    } finally {
+      this.busyDeployment.set('');
+    }
+  }
+
+  async acceptStoryAfterProductionDeployment(): Promise<void> {
+    const pending = this.pendingDeploymentAcceptance();
+    if (!pending || this.busyDeployment()) return;
+    const dialog = this.deploymentAcceptanceDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+    this.pendingDeploymentAcceptance.set(null);
+    this.busyDeployment.set(`${pending.story.ObjectID}:Accepted`);
+    this.writeError.set('');
+    try {
+      const updated = await this.service.updateStory(pending.projectId, pending.story, {
+        ScheduleState: 'Accepted',
+      });
+      this.replaceStory({ ...pending.story, ...updated, ScheduleState: 'Accepted' });
+      this.notice.set(
+        this.translate.instant('rally.deployments.accepted', {
+          id: this.storyId(pending.story),
+        })
+      );
+    } catch (error) {
+      this.writeError.set(this.errorMessage(error));
+    } finally {
+      this.busyDeployment.set('');
+    }
+  }
+
+  cancelDeploymentAcceptance(): void {
+    const dialog = this.deploymentAcceptanceDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+    this.pendingDeploymentAcceptance.set(null);
+  }
+
+  private replaceStory(updated: RallyStory): void {
+    this.groups.update(groups =>
+      groups.map(group => ({
+        ...group,
+        stories: group.stories.map(story =>
+          story.ObjectID === updated.ObjectID ? updated : story
+        ),
+      }))
+    );
+    this.selectedStoryDetail.update(current =>
+      current?.ObjectID === updated.ObjectID ? updated : current
+    );
   }
 
   taskId(task: RallyTask): string {

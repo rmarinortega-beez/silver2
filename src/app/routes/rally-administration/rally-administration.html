@@ -1,0 +1,229 @@
+<section class="administration-page" aria-labelledby="administration-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">WARREN · RALLY ADMINISTRATION</p>
+      <h1 id="administration-title">Rally settings</h1>
+      <p>Manage the Warren connection, configured projects, teams and people.</p>
+    </div>
+    <button mat-stroked-button type="button" (click)="load()" [disabled]="loading() || busy()">
+      {{ loading() ? 'Loading…' : 'Refresh' }}
+    </button>
+  </header>
+
+  <nav class="section-nav" aria-label="Rally administration sections">
+    @for (section of sections; track section.id) {
+      <button
+        mat-button
+        type="button"
+        [attr.aria-pressed]="activeSection() === section.id"
+        (click)="activeSection.set(section.id)"
+      >{{ section.label }}</button>
+    }
+  </nav>
+
+  @if (loading()) {
+    <p role="status">Loading Rally administration…</p>
+  } @else {
+    @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+    @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+
+    @if (activeSection() === 'connection') {
+      <div class="admin-grid">
+        <mat-card appearance="outlined" class="admin-card">
+          <h2>Organization and connection</h2>
+          <p>Credentials are stored and encrypted by Warren. The saved API key is never returned to Silver2.</p>
+          <form (ngSubmit)="saveOrganization()">
+            <label for="rally-url">Rally URL</label>
+            <input id="rally-url" name="rallyUrl" type="url" required autocomplete="url"
+              [ngModel]="organization().rallyUrl" (ngModelChange)="updateOrganization({ rallyUrl: $event })" />
+
+            <label for="rally-workspace">Workspace ObjectID or reference</label>
+            <input id="rally-workspace" name="workspace" required
+              [ngModel]="organization().workspace" (ngModelChange)="updateOrganization({ workspace: $event })" />
+
+            <label for="rally-api-key">Rally API key</label>
+            <input id="rally-api-key" name="apiKey" type="password" autocomplete="new-password"
+              [placeholder]="apiKeyConfigured() ? 'Stored encrypted; enter a new key to replace it' : 'Enter API key'"
+              [ngModel]="apiKey()" (ngModelChange)="apiKey.set($event)" />
+            <p class="hint">The key is write-only. Leave this blank to keep the currently stored key.</p>
+
+            <p class="security-status" [class.warning]="!encryptionConfigured()" role="status">
+              {{ encryptionConfigured()
+                ? 'Backend encryption is configured.'
+                : 'WARREN_ENCRYPTION_KEY is missing. Configure it for Warren before saving credentials.' }}
+            </p>
+
+            <fieldset>
+              <legend>Default values</legend>
+              <div class="field-grid">
+                <div><label for="default-initiative">Initiative</label><input id="default-initiative" name="initiative" [ngModel]="organization().initiative" (ngModelChange)="updateOrganization({ initiative: $event })" /></div>
+                <div><label for="default-track">Track</label><input id="default-track" name="track" [ngModel]="organization().track" (ngModelChange)="updateOrganization({ track: $event })" /></div>
+                <div><label for="default-ag">AG</label><input id="default-ag" name="ag" [ngModel]="organization().ag" (ngModelChange)="updateOrganization({ ag: $event })" /></div>
+              </div>
+            </fieldset>
+
+            <label for="default-owner">Global default owner</label>
+            <select id="default-owner" name="defaultOwner" [ngModel]="organization().defaultOwner"
+              (ngModelChange)="updateOrganization({ defaultOwner: $event })">
+              <option value="">No default owner</option>
+              @for (person of people(); track person.rallyUserId) {
+                @if (person.teamIds?.length) {
+                  <option [value]="person.rallyUserId">{{ person.name }}</option>
+                }
+              }
+            </select>
+            <p class="hint">Used when creating Stories and Tasks; edits preserve the existing Rally owner.</p>
+
+            <div class="action-row">
+              <button mat-stroked-button type="button" [disabled]="busy() || !encryptionConfigured() || (!apiKeyConfigured() && !apiKey())" (click)="testConnection()">Test Rally connection</button>
+              <button mat-flat-button type="submit" [disabled]="busy() || !encryptionConfigured()">Save organization</button>
+            </div>
+          </form>
+
+          @if (apiKeyConfigured()) {
+            <div class="key-actions">
+              <button mat-button type="button" [disabled]="busy()" (click)="clearApiKey()">Remove stored API key</button>
+            </div>
+          }
+          @if (connectionStatus()) { <p role="status">Connection status: {{ connectionStatus() }}</p> }
+        </mat-card>
+
+        @if (apiKeyConfigured()) {
+          <mat-card appearance="outlined" class="admin-card">
+            <h2>Encryption key rotation</h2>
+            <p>Rotation re-encrypts the stored Rally credential. Copy the replacement key safely and restart Warren after rotation.</p>
+            <label for="current-encryption-key">Current encryption key</label>
+            <input id="current-encryption-key" name="currentEncryptionKey" type="password" autocomplete="current-password"
+              [ngModel]="currentEncryptionKey()" (ngModelChange)="currentEncryptionKey.set($event)" />
+            <label for="replacement-encryption-key">Replacement encryption key</label>
+            <input id="replacement-encryption-key" name="replacementEncryptionKey" type="password" autocomplete="new-password"
+              [ngModel]="replacementEncryptionKey()" (ngModelChange)="replacementEncryptionKey.set($event)" />
+            <div class="action-row">
+              <button mat-stroked-button type="button" [disabled]="busy()" (click)="generateEncryptionKey()">Generate key</button>
+              <button mat-flat-button type="button" [disabled]="busy() || !currentEncryptionKey() || !replacementEncryptionKey()" (click)="rotateEncryptionKey()">Rotate encryption key</button>
+            </div>
+            @if (replacementEncryptionKey()) {
+              <p class="generated-key" role="alert">Copy this key to Warren's secure runtime configuration before leaving this page. It will not be shown again.</p>
+            }
+          </mat-card>
+        }
+      </div>
+    }
+
+    @if (activeSection() === 'projects') {
+      <mat-card appearance="outlined" class="admin-card">
+        <div class="panel-heading">
+          <div><h2>Configured projects</h2><p>Map Warren project identifiers to Rally Project ObjectIDs and team defaults.</p></div>
+          <div class="action-row">
+            <button mat-stroked-button type="button" [disabled]="busy()" (click)="discoverProjects()">Discover Rally projects</button>
+            <button mat-stroked-button type="button" (click)="addProject()">Add project</button>
+          </div>
+        </div>
+
+        @if (discoveredProjects().length) {
+          <section class="discovery-list" aria-labelledby="discovered-projects-title">
+            <h3 id="discovered-projects-title">Rally projects found</h3>
+            @for (project of discoveredProjects(); track project.rallyProject) {
+              <div class="discovery-row">
+                <span><strong>{{ project.name }}</strong><code>{{ project.rallyProject }}</code></span>
+                <button mat-button type="button" (click)="addDiscoveredProject(project)">Configure</button>
+              </div>
+            }
+          </section>
+        }
+
+        @for (project of projects(); track project.id; let index = $index) {
+          <fieldset class="entity-card">
+            <legend>{{ project.name || 'New project' }}</legend>
+            <div class="field-grid">
+              <div><label [for]="'project-name-' + index">Display name</label><input [id]="'project-name-' + index" [name]="'projectName' + index" required [ngModel]="project.name" (ngModelChange)="updateProject(index, { name: $event })" /></div>
+              <div><label [for]="'project-rally-' + index">Rally Project ObjectID/reference</label><input [id]="'project-rally-' + index" [name]="'projectRally' + index" required [ngModel]="project.rallyProject" (ngModelChange)="updateProject(index, { rallyProject: $event })" /></div>
+              <div><label [for]="'project-team-' + index">Team</label><select [id]="'project-team-' + index" [name]="'projectTeam' + index" [ngModel]="project.teamId ?? ''" (ngModelChange)="updateProject(index, { teamId: $event || null })"><option value="">No team</option>@for (team of teams(); track team.id) { <option [value]="team.id">{{ team.name }}</option> }</select></div>
+              <div><label [for]="'project-initiative-' + index">Initiative override</label><input [id]="'project-initiative-' + index" [name]="'projectInitiative' + index" [ngModel]="project.initiative" (ngModelChange)="updateProject(index, { initiative: $event })" /></div>
+              <div><label [for]="'project-track-' + index">Track override</label><input [id]="'project-track-' + index" [name]="'projectTrack' + index" [ngModel]="project.track" (ngModelChange)="updateProject(index, { track: $event })" /></div>
+              <div><label [for]="'project-ag-' + index">AG override</label><input [id]="'project-ag-' + index" [name]="'projectAg' + index" [ngModel]="project.ag" (ngModelChange)="updateProject(index, { ag: $event })" /></div>
+            </div>
+            @if (persistedProjectIds().includes(project.id)) {
+              <button mat-button type="button" class="danger-action" (click)="requestDeleteProject(project)">Remove project mapping</button>
+            } @else {
+              <button mat-button type="button" class="danger-action" (click)="removeProjectDraft(project)">Remove from draft</button>
+            }
+          </fieldset>
+        } @empty {
+          <p class="empty-state">No configured projects. Discover Rally projects or add a mapping.</p>
+        }
+        <button mat-flat-button type="button" [disabled]="busy()" (click)="saveProjects()">Save projects</button>
+      </mat-card>
+    }
+
+    @if (activeSection() === 'teams') {
+      <mat-card appearance="outlined" class="admin-card">
+        <div class="panel-heading">
+          <div><h2>Teams</h2><p>Team membership is managed in the People directory. Removing a team also removes its memberships from the current draft.</p></div>
+          <button mat-stroked-button type="button" (click)="addTeam()">Add team</button>
+        </div>
+        @for (team of teams(); track team.id; let index = $index) {
+          <fieldset class="entity-card">
+            <legend>{{ team.name || 'New team' }}</legend>
+            <label [for]="'team-name-' + index">Team name</label>
+            <input [id]="'team-name-' + index" [name]="'teamName' + index" required [ngModel]="team.name" (ngModelChange)="updateTeam(index, $event)" />
+            <p>{{ team.people.length }} configured members</p>
+            <button mat-button type="button" class="danger-action" (click)="removeTeam(team)">Remove from draft</button>
+          </fieldset>
+        } @empty {
+          <p class="empty-state">No teams configured.</p>
+        }
+        <button mat-flat-button type="button" [disabled]="busy()" (click)="saveTeams()">Save teams</button>
+      </mat-card>
+    }
+
+    @if (activeSection() === 'people') {
+      <mat-card appearance="outlined" class="admin-card">
+        <div class="panel-heading">
+          <div><h2>People directory</h2><p>Rally User IDs are unique. A person can belong to more than one team.</p></div>
+          <button mat-stroked-button type="button" [disabled]="busy()" (click)="discoverPeople()">Discover Rally people</button>
+        </div>
+        @if (discoveredPeople().length) {
+          <section class="discovery-list" aria-labelledby="discovered-people-title">
+            <h3 id="discovered-people-title">Rally people found</h3>
+            @for (person of discoveredPeople(); track person.rallyUserId) {
+              <div class="discovery-row">
+                <span><strong>{{ person.name }}</strong><code>{{ person.rallyUserId }}</code></span>
+                <button mat-button type="button" (click)="addDiscoveredPerson(person)">Add to directory</button>
+              </div>
+            }
+          </section>
+        }
+        @for (person of people(); track person.id; let index = $index) {
+          <fieldset class="entity-card">
+            <legend>{{ person.name }}</legend>
+            <div class="field-grid">
+              <div><label [for]="'person-name-' + index">Display name</label><input [id]="'person-name-' + index" [name]="'personName' + index" required [ngModel]="person.name" (ngModelChange)="updatePerson(index, { name: $event })" /></div>
+              <div><label [for]="'person-rally-id-' + index">Rally User ID</label><input [id]="'person-rally-id-' + index" [name]="'personRallyId' + index" inputmode="numeric" pattern="[0-9]+" required [ngModel]="person.rallyUserId" (ngModelChange)="updatePerson(index, { rallyUserId: $event })" /></div>
+            </div>
+            <fieldset class="membership-list">
+              <legend>Team memberships</legend>
+              @for (team of teams(); track team.id) {
+                <label class="membership-option"><input type="checkbox" [checked]="person.teamIds?.includes(team.id) ?? false" (change)="toggleMembership(person, team.id, $any($event.target).checked)" />{{ team.name }}</label>
+              } @empty {
+                <p>Create a team before assigning membership.</p>
+              }
+            </fieldset>
+          </fieldset>
+        } @empty {
+          <p class="empty-state">No people configured. Discover Rally users to add them to Warren.</p>
+        }
+        <button mat-flat-button type="button" [disabled]="busy()" (click)="savePeople()">Save people</button>
+      </mat-card>
+    }
+  }
+
+  <dialog #deleteDialog class="confirm-dialog" (cancel)="cancelDeleteProject()" aria-labelledby="delete-project-title">
+    <h2 id="delete-project-title">Remove project mapping?</h2>
+    <p>This removes <strong>{{ projectToDelete()?.name }}</strong> from Warren configuration. It does not delete the Rally project or its data.</p>
+    <div class="action-row">
+      <button mat-button type="button" (click)="cancelDeleteProject()">Cancel</button>
+      <button mat-flat-button type="button" class="danger-action" [disabled]="busy()" (click)="confirmDeleteProject()">Remove mapping</button>
+    </div>
+  </dialog>
+</section>

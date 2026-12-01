@@ -12,7 +12,11 @@ describe('Rally', () => {
     listProjects: ReturnType<typeof vi.fn>;
     getTeams: ReturnType<typeof vi.fn>;
     getFeatureGroups: ReturnType<typeof vi.fn>;
+    getStoryMilestones: ReturnType<typeof vi.fn>;
+    searchMilestones: ReturnType<typeof vi.fn>;
+    updateStoryMilestones: ReturnType<typeof vi.fn>;
     updateStory: ReturnType<typeof vi.fn>;
+    updateStoryDeployment: ReturnType<typeof vi.fn>;
     getStoryTasks: ReturnType<typeof vi.fn>;
     updateStoryTask: ReturnType<typeof vi.fn>;
   };
@@ -112,10 +116,20 @@ describe('Rally', () => {
           stories: [],
         },
       ]),
+      getStoryMilestones: vi
+        .fn()
+        .mockResolvedValue([{ FormattedID: 'MI123', Name: 'Current milestone' }]),
+      searchMilestones: vi
+        .fn()
+        .mockResolvedValue([{ FormattedID: 'MI456', Name: 'New milestone' }]),
+      updateStoryMilestones: vi.fn().mockResolvedValue({}),
       updateStory: vi.fn().mockImplementation(async (_projectId, story, updates) => ({
         ...story,
         ...updates,
       })),
+      updateStoryDeployment: vi
+        .fn()
+        .mockResolvedValue([{ environment: 'PRO', deployedAt: '2026-12-01T10:00:00Z' }]),
       getStoryTasks: vi.fn().mockResolvedValue([
         {
           ObjectID: 456,
@@ -167,11 +181,62 @@ describe('Rally', () => {
       'listProjects',
       'getTeams',
       'getFeatureGroups',
+      'getStoryMilestones',
+      'searchMilestones',
+      'updateStoryMilestones',
       'updateStory',
+      'updateStoryDeployment',
       'getStoryTasks',
       'updateStoryTask',
     ]);
     expect(api.getFeatureGroups).toHaveBeenCalledWith('project-1');
+  });
+
+  it('records deployment tracking and asks separately before accepting a PRO Story', async () => {
+    await component.load();
+    fixture.detectChanges();
+    const story = component.groups()[0].stories.find(item => item.ObjectID === 2)!;
+    component.selectedStoryDetail.set(story);
+
+    await component.updateStoryDeployment(story, 'PRO', true);
+
+    expect(api.updateStoryDeployment).toHaveBeenCalledWith('project-1', '2', 'PRO', true);
+    expect(component.selectedStoryDetail()?.deployments).toEqual([
+      { environment: 'PRO', deployedAt: '2026-12-01T10:00:00Z' },
+    ]);
+    expect(component.pendingDeploymentAcceptance()?.story.FormattedID).toBe('US2');
+    await component.acceptStoryAfterProductionDeployment();
+
+    expect(api.updateStory).toHaveBeenCalledTimes(1);
+    expect(api.updateStory.mock.calls[0][0]).toBe('project-1');
+    expect(api.updateStory.mock.calls[0][1].FormattedID).toBe('US2');
+    expect(api.updateStory.mock.calls[0][2]).toEqual({ ScheduleState: 'Accepted' });
+    expect(component.selectedStoryDetail()?.ScheduleState).toBe('Accepted');
+  });
+
+  it('loads, searches, and saves User Story Milestone associations', async () => {
+    await component.load();
+    fixture.detectChanges();
+    const story = component.groups()[0].stories.find(item => item.ObjectID === 2)!;
+    component.selectedStoryDetail.set(story);
+    await component.loadStoryMilestones(story);
+
+    expect(api.getStoryMilestones).toHaveBeenCalledWith('project-1', 'US2');
+    expect(component.storyMilestoneItems(story).map(item => item.FormattedID)).toEqual(['MI123']);
+
+    component.milestoneSearchQuery.set('new');
+    await component.searchStoryMilestones();
+    expect(api.searchMilestones).toHaveBeenCalledWith('project-1', 'new');
+    expect(component.milestoneSearchResults().map(item => item.FormattedID)).toEqual(['MI456']);
+
+    component.toggleStoryMilestone(story, { FormattedID: 'MI456', Name: 'New milestone' });
+    await component.saveStoryMilestones(story);
+
+    expect(api.updateStoryMilestones).toHaveBeenCalledWith('project-1', 'US2', ['MI123', 'MI456']);
+    expect(component.storyMilestoneItems(story).map(item => item.FormattedID)).toEqual([
+      'MI123',
+      'MI456',
+    ]);
   });
 
   it('combines text, state and assignee filters using Warren dashboard semantics', async () => {
@@ -508,7 +573,7 @@ describe('Rally', () => {
             ObjectID: 10,
             FormattedID: 'US10',
             Name: 'Exactly one week',
-            LastUpdateDate: new Date(now - week).toISOString(),
+            LastUpdateDate: new Date(now - week + 5_000).toISOString(),
             ScheduleState: 'Defined',
             c_Assignee: { _refObjectName: 'Alex' },
           },

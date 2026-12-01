@@ -1,0 +1,389 @@
+:host {
+  display: block;
+  padding: var(--gutter, 1rem);
+}
+
+.bolt-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 90rem;
+  margin-inline: auto;
+}
+
+.page-heading,
+.section-heading,
+.job-card > header,
+.settings-grid section > header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.page-heading h1 {
+  margin: 0;
+  font-size: 1.625rem;
+  line-height: 1.2;
+}
+
+.page-heading p:last-child,
+.section-heading p:last-child {
+  max-width: 72ch;
+}
+
+.page-actions,
+.job-filters,
+.dialog-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.safety-card,
+.settings-card,
+.create-card,
+.job-card {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+}
+
+.safety-card {
+  border-inline-start: 0.3rem solid var(--mat-sys-tertiary);
+}
+
+.safety-card h2,
+.section-heading h2,
+.create-card h2,
+.settings-card h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.safety-card p,
+.create-card p,
+.section-heading p,
+.settings-grid p {
+  margin-block: 0.35rem 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.section-heading {
+  align-items: flex-start;
+}
+
+.section-heading > span,
+.settings-count {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.65rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--mat-sys-surface-container-high);
+  border-radius: 999px;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.settings-grid > section {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.settings-grid h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.inline-form,
+.create-card form {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.inline-form > div {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.inline-form input,
+.create-card input {
+  min-block-size: 2.75rem;
+  padding-inline: 0.65rem;
+  font: inherit;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 0.35rem;
+}
+
+.inline-form input {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+.create-card form {
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.45fr) auto;
+  align-items: end;
+}
+
+.create-card form label {
+  grid-row: 1;
+}
+
+.create-card form input {
+  grid-row: 2;
+}
+
+.create-card form button {
+  grid-row: 2;
+}
+
+.settings-list {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.settings-list li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.35rem;
+}
+
+.settings-list code,
+.job-metadata dd,
+.progress-panel code {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-list .empty {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.warning {
+  padding: 0.65rem;
+  background: var(--mat-sys-surface-container-low);
+  border-inline-start: 0.25rem solid var(--mat-sys-error);
+}
+
+.jobs-section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.job-filters {
+  padding-block: 0.25rem;
+  overflow-x: auto;
+}
+
+.job-filters button {
+  flex: 0 0 auto;
+}
+
+.job-filters button[aria-pressed='true'] {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 1px;
+}
+
+.job-filters button span {
+  margin-inline-start: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.job-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.job-card > header {
+  align-items: flex-start;
+}
+
+.job-card h3 {
+  display: inline;
+  margin: 0 0.6rem 0 0;
+  font-size: 1rem;
+}
+
+.job-card time,
+.progress-panel time {
+  font-size: 0.85rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.status {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-high);
+  border-radius: 999px;
+}
+
+.status[data-status='RUNNING'] {
+  color: var(--mat-sys-primary);
+  background: color-mix(in srgb, var(--mat-sys-primary) 16%, var(--mat-sys-surface));
+}
+
+.status[data-status='FAILED'] {
+  color: var(--mat-sys-error);
+  background: color-mix(in srgb, var(--mat-sys-error) 14%, var(--mat-sys-surface));
+}
+
+.job-metadata {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 0;
+}
+
+.job-metadata div,
+.progress-panel > div {
+  display: grid;
+  gap: 0.2rem;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.job-metadata dt,
+.progress-panel > div > span,
+.progress-panel small {
+  font-size: 0.78rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.job-metadata dd {
+  margin: 0;
+}
+
+.progress-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  padding: 0.8rem;
+  background: var(--mat-sys-surface-container-low);
+  border-radius: 0.45rem;
+}
+
+.confirmation-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem;
+  background: var(--mat-sys-surface-container-low);
+  border-inline-start: 0.25rem solid var(--mat-sys-primary);
+}
+
+.confirmation-panel > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.confirmation-panel p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.response-details pre {
+  max-height: 24rem;
+  padding: 0.75rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--mat-sys-surface-container-low);
+}
+
+.branch-details ol {
+  display: grid;
+  gap: 0.45rem;
+  padding-inline-start: 1.5rem;
+}
+
+.branch-details li {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.branch-details small {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.cancel-button {
+  justify-self: end;
+  color: var(--mat-sys-error);
+}
+
+.empty-state {
+  padding: 1rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.message {
+  padding: 0.65rem 0.8rem;
+  background: var(--mat-sys-surface-container);
+  border-radius: 0.35rem;
+}
+
+.message.error {
+  color: var(--mat-sys-error);
+}
+
+.action-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.75rem;
+}
+
+.action-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.48);
+}
+
+.action-dialog h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.dialog-actions {
+  justify-content: flex-end;
+  margin-block-start: 1rem;
+}
+
+@media (width <= 760px) {
+  .page-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .settings-grid,
+  .job-metadata {
+    grid-template-columns: 1fr;
+  }
+
+  .create-card form {
+    grid-template-columns: 1fr;
+  }
+
+  .create-card form label,
+  .create-card form input,
+  .create-card form button {
+    grid-row: auto;
+  }
+}

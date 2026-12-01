@@ -1,0 +1,310 @@
+<section class="bolt-page" aria-labelledby="bolt-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">{{ 'bolt.eyebrow' | translate }}</p>
+      <h1 id="bolt-title">Bolt</h1>
+      <p>{{ 'bolt.description' | translate }}</p>
+    </div>
+    <div class="page-actions">
+      <a mat-stroked-button routerLink="/bolt/prompts">{{ 'bolt.promptCatalog' | translate }}</a>
+      <button mat-stroked-button type="button" [disabled]="loading()" (click)="refresh()">
+        {{ (loading() ? 'bolt.refreshing' : 'bolt.refresh') | translate }}
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="message" role="status">{{ notice() }}</p>
+  }
+
+  <mat-card appearance="outlined" class="safety-card">
+    <h2>{{ 'bolt.safetyTitle' | translate }}</h2>
+    <p>{{ 'bolt.safetyDescription' | translate }}</p>
+  </mat-card>
+
+  <mat-card appearance="outlined" class="settings-card">
+    <header class="section-heading">
+      <div>
+        <p class="eyebrow">{{ 'bolt.accessEyebrow' | translate }}</p>
+        <h2>{{ 'bolt.settingsTitle' | translate }}</h2>
+        <p>{{ 'bolt.settingsDescription' | translate }}</p>
+      </div>
+      <span class="settings-count">
+        {{ settings().roots.length }} / {{ settings().repositories.length }}
+      </span>
+    </header>
+    @if (loading() && !settingsReady()) {
+      <p role="status">{{ 'bolt.loadingSettings' | translate }}</p>
+    } @else {
+      <div class="settings-grid">
+        <section>
+          <h3>{{ 'bolt.workspaceRoots' | translate }}</h3>
+          <p>{{ 'bolt.workspaceRootsHelp' | translate }}</p>
+          <form class="inline-form" (submit)="addRoot($event)">
+            <label for="bolt-root">{{ 'bolt.absoluteFolder' | translate }}</label>
+            <div>
+              <input
+                id="bolt-root"
+                name="root"
+                type="text"
+                autocomplete="off"
+                [ngModel]="newRoot()"
+                (ngModelChange)="newRoot.set($event)"
+              />
+              <button mat-stroked-button type="submit" [disabled]="busy() || !newRoot().trim()">
+                {{ 'bolt.addFolder' | translate }}
+              </button>
+            </div>
+          </form>
+          <ul class="settings-list">
+            @for (root of settings().roots; track root) {
+              <li>
+                <code>{{ root }}</code>
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-label]="'bolt.removeFolder' | translate: { path: root }"
+                  (click)="updateRootSettings(settings().roots.filter(item => item !== root))"
+                >{{ 'bolt.remove' | translate }}</button>
+              </li>
+            } @empty {
+              <li class="empty">{{ 'bolt.noAllowedFolders' | translate }}</li>
+            }
+          </ul>
+        </section>
+        <section>
+          <h3>{{ 'bolt.repositoryAllowlist' | translate }}</h3>
+          <p>{{ 'bolt.repositoryAllowlistHelp' | translate }}</p>
+          <form class="inline-form" (submit)="addRepository($event)">
+            <label for="bolt-repository">{{ 'bolt.repository' | translate }}</label>
+            <div>
+              <input
+                id="bolt-repository"
+                name="repository"
+                type="text"
+                autocomplete="off"
+                [ngModel]="newRepository()"
+                (ngModelChange)="newRepository.set($event)"
+              />
+              <button mat-stroked-button type="submit" [disabled]="busy() || !newRepository().trim()">
+                {{ 'bolt.addRepository' | translate }}
+              </button>
+            </div>
+          </form>
+          @if (!settings().repositories.length) {
+            <p class="warning">{{ 'bolt.noRepositoryRestrictions' | translate }}</p>
+          } @else {
+            <ul class="settings-list">
+              @for (repository of settings().repositories; track repository) {
+                <li>
+                  <code>{{ repository }}</code>
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="busy()"
+                    [attr.aria-label]="'bolt.removeRepository' | translate: { repository }"
+                    (click)="updateRepositorySettings(settings().repositories.filter(item => item !== repository))"
+                  >{{ 'bolt.remove' | translate }}</button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      </div>
+      <button
+        mat-flat-button
+        type="button"
+        [disabled]="busy() || loading() || !settingsReady()"
+        (click)="saveSettings()"
+      >{{ (busy() ? 'bolt.saving' : 'bolt.saveSettings') | translate }}</button>
+    }
+  </mat-card>
+
+  <mat-card appearance="outlined" class="create-card">
+    <div>
+      <p class="eyebrow">{{ 'bolt.newRun' | translate }}</p>
+      <h2>{{ 'bolt.scheduleManifest' | translate }}</h2>
+      <p>{{ 'bolt.manifestDescription' | translate }}</p>
+    </div>
+    <form (submit)="createJob($event)">
+      <label for="bolt-manifest">{{ 'bolt.manifestPath' | translate }}</label>
+      <input
+        id="bolt-manifest"
+        name="manifestPath"
+        type="text"
+        autocomplete="off"
+        required
+        [ngModel]="manifestPath()"
+        (ngModelChange)="manifestPath.set($event)"
+      />
+      <label for="bolt-start">{{ 'bolt.startTime' | translate }}</label>
+      <input
+        id="bolt-start"
+        name="scheduledAt"
+        type="datetime-local"
+        required
+        [ngModel]="scheduledAt()"
+        (ngModelChange)="scheduledAt.set($event)"
+      />
+      <button mat-flat-button type="submit" [disabled]="busy() || loading()">
+        {{ (busy() ? 'bolt.validating' : 'bolt.validateSchedule') | translate }}
+      </button>
+    </form>
+  </mat-card>
+
+  <section class="jobs-section" aria-labelledby="bolt-jobs-title">
+    <header class="section-heading">
+      <div>
+        <h2 id="bolt-jobs-title">{{ 'bolt.jobsTitle' | translate }}</h2>
+        <p>{{ 'bolt.jobsDescription' | translate }}</p>
+      </div>
+      <span>{{ jobs().length }}</span>
+    </header>
+    <div class="job-filters" role="group" [attr.aria-label]="'bolt.jobFilters' | translate">
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-pressed]="selectedTab() === 'pending'"
+        (click)="selectedTab.set('pending')"
+      >{{ 'bolt.tabs.pending' | translate }} <span>{{ jobCount('pending') }}</span></button>
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-pressed]="selectedTab() === 'finished'"
+        (click)="selectedTab.set('finished')"
+      >{{ 'bolt.tabs.finished' | translate }} <span>{{ jobCount('finished') }}</span></button>
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-pressed]="selectedTab() === 'cancelled'"
+        (click)="selectedTab.set('cancelled')"
+      >{{ 'bolt.tabs.cancelled' | translate }} <span>{{ jobCount('cancelled') }}</span></button>
+    </div>
+    @if (loading()) {
+      <p class="empty-state" role="status">{{ 'bolt.loadingJobs' | translate }}</p>
+    } @else if (!visibleJobs().length) {
+      <p class="empty-state">{{ 'bolt.emptyJobs.' + selectedTab() | translate }}</p>
+    } @else {
+      <div class="job-list">
+        @for (job of visibleJobs(); track job.id) {
+          <mat-card appearance="outlined" class="job-card">
+            <header>
+              <div>
+                <h3>{{ job.plan.developmentId }}</h3>
+                <span class="status" [attr.data-status]="job.status">{{ statusLabel(job.status) }}</span>
+              </div>
+              <time [attr.datetime]="job.scheduledAt">{{ formatDate(job.scheduledAt) }}</time>
+            </header>
+            <dl class="job-metadata">
+              <div><dt>{{ 'bolt.repository' | translate }}</dt><dd>{{ job.plan.host }}/{{ job.plan.ownerRepo }}</dd></div>
+              <div><dt>{{ 'bolt.checkout' | translate }}</dt><dd>{{ job.plan.checkout }}</dd></div>
+              <div><dt>{{ 'bolt.stories' | translate }}</dt><dd>{{ job.plan.storyCount }}</dd></div>
+              <div><dt>{{ 'bolt.maxAttempts' | translate }}</dt><dd>{{ job.plan.maxImplementationAttempts }}</dd></div>
+              <div><dt>{{ 'bolt.branchPolicy' | translate }}</dt><dd>{{ job.plan.branchConvention }}</dd></div>
+              <div><dt>{{ 'bolt.issue' | translate }}</dt><dd>{{ job.plan.issueNumber ? '#' + job.plan.issueNumber : ('bolt.none' | translate) }}</dd></div>
+              <div><dt>{{ 'bolt.pullRequestLabel' | translate }}</dt><dd>{{ job.plan.pullRequestLabel ?? ('bolt.none' | translate) }}</dd></div>
+              <div><dt>{{ 'bolt.verification' | translate }}</dt><dd>{{ job.plan.verificationProfiles.join(', ') }}</dd></div>
+              <div><dt>{{ 'bolt.planHash' | translate }}</dt><dd><code>{{ job.planHash.slice(0, 16) }}</code></dd></div>
+            </dl>
+            @if (job.progress; as progress) {
+              <section class="progress-panel" [attr.aria-label]="'bolt.liveProgress' | translate">
+                <div><strong>{{ progressLabel(progress.stage) }}</strong><small>{{ progress.eventType }}</small></div>
+                @if (progress.toolName) {
+                  <div><span>{{ 'bolt.tool' | translate }}</span><code>{{ progress.toolName }}</code></div>
+                }
+                <div>
+                  <span>{{ 'bolt.tokens' | translate }}</span>
+                  <strong>{{ progress.inputTokens | number }} / {{ progress.outputTokens | number }} / {{ progress.reasoningTokens | number }}</strong>
+                </div>
+                @if (progress.cost !== null) {
+                  <div><span>{{ 'bolt.cost' | translate }}</span><strong>{{ progress.cost | currency:'USD' }}</strong></div>
+                }
+                @if (progress.sessionId) {
+                  <div><span>{{ 'bolt.session' | translate }}</span><code>{{ progress.sessionId }}</code></div>
+                }
+                @if (progress.elapsedSeconds !== null) {
+                  <div><span>{{ 'bolt.noEventFor' | translate }}</span><strong>{{ progress.elapsedSeconds }}s</strong></div>
+                }
+                <time [attr.datetime]="progress.updatedAt">{{ 'bolt.updated' | translate }} {{ formatDate(progress.updatedAt, true) }}</time>
+              </section>
+            }
+            @if (job.progress?.assistantResponse) {
+              <details class="response-details">
+                <summary>{{ 'bolt.openCodeResponse' | translate }}</summary>
+                <pre>{{ job.progress?.assistantResponse }}</pre>
+              </details>
+            }
+            @if (job.waitingFor) {
+              <section class="confirmation-panel">
+                <div>
+                  <strong>{{ 'bolt.awaitingConfirmation' | translate }}</strong>
+                  <span>{{ job.waitingFor }} · {{ job.waitingForConfirmations }}/2</span>
+                </div>
+                @if (job.waitingFor === 'REPOSITORY_POLICY') {
+                  <p>{{ 'bolt.repositoryPolicyPending' | translate }}</p>
+                } @else {
+                  <button mat-flat-button type="button" [disabled]="busy()" (click)="requestConfirmation(job)">
+                    {{ 'bolt.confirmThisAction' | translate }}
+                  </button>
+                }
+              </section>
+            }
+            @if (job.lastError) {
+              <p class="message error" role="alert">{{ job.lastError }}</p>
+            }
+            <details class="branch-details">
+              <summary>{{ 'bolt.reviewBranchChain' | translate }}</summary>
+              <ol>
+                @for (step of job.plan.steps; track step.formattedId) {
+                  <li>
+                    <span>{{ step.formattedId }} · {{ step.title }}</span>
+                    <code>{{ step.branch }}</code>
+                    <small>{{ 'bolt.branchBase' | translate }} {{ step.branchFrom }}</small>
+                  </li>
+                }
+              </ol>
+            </details>
+            @if (['WAITING_APPROVAL', 'SCHEDULED', 'WAITING_PUBLICATION', 'RUNNING', 'FAILED'].includes(job.status)) {
+              <button mat-button class="cancel-button" type="button" [disabled]="busy()" (click)="requestCancellation(job)">
+                {{ 'bolt.cancelJob' | translate }}
+              </button>
+            }
+          </mat-card>
+        }
+      </div>
+    }
+  </section>
+</section>
+
+<dialog #actionDialog class="action-dialog" aria-labelledby="bolt-action-title" (close)="closeActionDialog(actionDialog)">
+  @if (pendingAction(); as action) {
+    @if (action.kind === 'confirm') {
+      <h2 id="bolt-action-title">{{ 'bolt.confirmTitle' | translate }}</h2>
+      <p>{{ 'bolt.confirmMessage' | translate: {
+        action: action.actionKey,
+        hash: action.job.planHash.slice(0, 12)
+      } }}</p>
+      <p class="warning">{{ 'bolt.confirmTwoSeparate' | translate: {
+        count: action.job.waitingForConfirmations
+      } }}</p>
+    } @else {
+      <h2 id="bolt-action-title">{{ 'bolt.cancelTitle' | translate }}</h2>
+      <p>{{ 'bolt.cancelMessage' | translate: { id: action.job.plan.developmentId } }}</p>
+    }
+    <div class="dialog-actions">
+      <button mat-button type="button" autofocus (click)="closeActionDialog(actionDialog)">
+        {{ 'bolt.dismiss' | translate }}
+      </button>
+      <button
+        mat-flat-button
+        type="button"
+        [disabled]="busy()"
+        (click)="confirmAction(actionDialog)"
+      >{{ (busy() ? 'bolt.saving' : action.kind === 'confirm' ? 'bolt.recordConfirmation' : 'bolt.confirmCancel') | translate }}</button>
+    </div>
+  }
+</dialog>

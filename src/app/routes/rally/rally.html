@@ -965,6 +965,117 @@
       <span>{{ 'rally.fields.ready' | translate }} · {{ (story.Ready ? 'rally.storyDetails.yes' : 'rally.storyDetails.no') | translate }}</span>
     </div>
 
+    @if (writeError()) {
+      <p class="notice error" role="alert">{{ writeError() }}</p>
+    }
+
+    <fieldset class="deployment-panel">
+      <legend>{{ 'rally.deployments.title' | translate }}</legend>
+      <p>{{ 'rally.deployments.description' | translate }}</p>
+      @for (environment of deploymentEnvironments; track environment) {
+        <label class="deployment-option">
+          <input
+            type="checkbox"
+            [checked]="isDeployed(story, environment)"
+            [disabled]="!!busyDeployment()"
+            [attr.aria-label]="'rally.deployments.toggle' | translate: {
+              id: storyId(story),
+              environment
+            }"
+            (change)="updateStoryDeployment(story, environment, $any($event.target).checked)"
+          />
+          <span>
+            <strong>{{ environment }}</strong>
+            <small>
+              {{
+                isDeployed(story, environment)
+                  ? ('rally.deployments.deployed' | translate)
+                  : ('rally.deployments.notDeployed' | translate)
+              }}
+            </small>
+          </span>
+          @if (busyDeployment().endsWith(':' + environment)) {
+            <span role="status">{{ 'rally.deployments.saving' | translate }}</span>
+          }
+        </label>
+      }
+    </fieldset>
+
+    <section class="story-milestones" aria-labelledby="story-milestones-title">
+      <header>
+        <div>
+          <h3 id="story-milestones-title">{{ 'rally.storyMilestones.title' | translate }}</h3>
+          <p>{{ 'rally.storyMilestones.count' | translate: {
+            count: storyMilestoneItems(story).length
+          } }}</p>
+        </div>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="milestoneSaveBusy()"
+          (click)="saveStoryMilestones(story)"
+        >
+          {{ (milestoneSaveBusy() ? 'rally.storyMilestones.saving' : 'rally.storyMilestones.save') | translate }}
+        </button>
+      </header>
+      @if (milestoneError()) {
+        <p class="notice error" role="alert">{{ milestoneError() }}</p>
+      }
+      @if (storyMilestoneItems(story).length) {
+        <ul class="milestone-chip-list">
+          @for (milestone of storyMilestoneItems(story); track milestone.FormattedID) {
+            <li>
+              <span><strong>{{ milestone.FormattedID }}</strong> · {{ milestone.Name }}</span>
+              <button
+                mat-button
+                type="button"
+                [attr.aria-label]="'rally.storyMilestones.unlink' | translate: {
+                  id: milestone.FormattedID
+                }"
+                (click)="toggleStoryMilestone(story, milestone)"
+              >
+                {{ 'rally.storyMilestones.remove' | translate }}
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p>{{ 'rally.storyMilestones.empty' | translate }}</p>
+      }
+      <form class="milestone-search" (submit)="$event.preventDefault(); searchStoryMilestones()">
+        <label for="story-milestone-search">{{ 'rally.storyMilestones.search' | translate }}</label>
+        <div>
+          <input
+            id="story-milestone-search"
+            name="milestoneSearch"
+            type="search"
+            [ngModel]="milestoneSearchQuery()"
+            (ngModelChange)="milestoneSearchQuery.set($event)"
+          />
+          <button mat-stroked-button type="submit" [disabled]="milestoneSearchBusy()">
+            {{ (milestoneSearchBusy() ? 'rally.storyMilestones.searching' : 'rally.storyMilestones.searchAction') | translate }}
+          </button>
+        </div>
+      </form>
+      @if (milestoneSearchResults().length) {
+        <ul class="milestone-search-results">
+          @for (milestone of milestoneSearchResults(); track milestone.FormattedID) {
+            <li>
+              <span><strong>{{ milestone.FormattedID }}</strong> · {{ milestone.Name }}</span>
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="'rally.storyMilestones.link' | translate: {
+                  id: milestone.FormattedID
+                }"
+                (click)="toggleStoryMilestone(story, milestone)"
+              >{{ 'rally.storyMilestones.add' | translate }}</button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
     <dl class="story-detail-properties">
       <div><dt>{{ 'rally.storyDetails.feature' | translate }}</dt><dd>{{ storyDetailValue(storyFeatureLabel(story)) }}</dd></div>
       <div><dt>{{ 'rally.storyDetails.project' | translate }}</dt><dd>{{ storyDetailValue(story.Project?._refObjectName) }}</dd></div>
@@ -993,6 +1104,33 @@
         <h3>{{ 'rally.storyDetails.notes' | translate }}</h3>
         <p>{{ story.Notes || ('rally.storyDetails.empty' | translate) }}</p>
       </section>
+    </div>
+  }
+</dialog>
+
+<dialog
+  #deploymentAcceptanceDialog
+  class="save-dialog"
+  aria-labelledby="rally-deployment-acceptance-title"
+  (cancel)="cancelDeploymentAcceptance()"
+>
+  @if (pendingDeploymentAcceptance(); as pending) {
+    <h2 id="rally-deployment-acceptance-title">
+      {{ 'rally.deployments.confirmAcceptedTitle' | translate }}
+    </h2>
+    <p>
+      {{ 'rally.deployments.confirmAcceptedMessage' | translate: {
+        id: storyId(pending.story)
+      } }}
+    </p>
+    <p class="warning">{{ 'rally.deployments.acceptedWarning' | translate }}</p>
+    <div class="editor-actions">
+      <button mat-button type="button" autofocus (click)="cancelDeploymentAcceptance()">
+        {{ 'rally.cancel' | translate }}
+      </button>
+      <button mat-flat-button type="button" (click)="acceptStoryAfterProductionDeployment()">
+        {{ 'rally.deployments.confirmAcceptedAction' | translate }}
+      </button>
     </div>
   }
 </dialog>
