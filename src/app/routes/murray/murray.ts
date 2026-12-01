@@ -2,6 +2,7 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  InjectionToken,
   OnDestroy,
   ViewChild,
   inject,
@@ -20,6 +21,16 @@ interface MurrayMountHandle {
 interface MurrayModule {
   mountMurrayApp(container: HTMLElement, options: { apiBaseUrl: string }): MurrayMountHandle;
 }
+
+type MurrayBundleLoader = () => Promise<MurrayModule>;
+
+export const MURRAY_BUNDLE_LOADER = new InjectionToken<MurrayBundleLoader>('MURRAY_BUNDLE_LOADER', {
+  providedIn: 'root',
+  factory: () => async () => {
+    const bundleUrl = new URL('/murray/murray-app.js', document.baseURI).href;
+    return (await import(/* @vite-ignore */ bundleUrl)) as MurrayModule;
+  },
+});
 
 @Component({
   selector: 'app-murray',
@@ -117,26 +128,29 @@ export class Murray implements AfterViewInit, OnDestroy {
   readonly error = signal('');
 
   private readonly translate = inject(TranslateService);
+  private readonly loadBundle = inject(MURRAY_BUNDLE_LOADER);
   private mountedApp?: MurrayMountHandle;
   private destroyed = false;
+  private mountRequest = 0;
 
   ngAfterViewInit(): void {
     void this.mount();
   }
 
   async mount(): Promise<void> {
+    const requestId = ++this.mountRequest;
     this.loading.set(true);
     this.error.set('');
     try {
-      const bundleUrl = new URL('/murray/murray-app.js', document.baseURI).href;
-      const murrayModule = (await import(/* @vite-ignore */ bundleUrl)) as MurrayModule;
-      if (this.destroyed) return;
+      const murrayModule = await this.loadBundle();
+      if (this.destroyed || requestId !== this.mountRequest) return;
+      this.mountedApp?.destroy();
       this.mountedApp = murrayModule.mountMurrayApp(this.mountPoint.nativeElement, {
         apiBaseUrl: environment.murrayApiUrl,
       });
       this.loading.set(false);
     } catch (error) {
-      if (this.destroyed) return;
+      if (this.destroyed || requestId !== this.mountRequest) return;
       console.error('Could not load the embedded Murray bundle.', error);
       this.loading.set(false);
       this.error.set(this.translate.instant('murray.errors.load'));
@@ -145,6 +159,7 @@ export class Murray implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.mountRequest++;
     this.mountedApp?.destroy();
   }
 }
