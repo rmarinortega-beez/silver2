@@ -7,9 +7,11 @@
   },
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "ng serve --host 127.0.0.1 --port 4200",
+    "serve:dist": "node scripts/serve-dist.mjs",
     "test": "ng test",
-    "test:ci": "ng test --watch=false --coverage",
+    "test:ci": "ng test --watch=false --coverage && node --test scripts/serve-dist.test.mjs",
+    "test:runtime": "node --test scripts/serve-dist.test.mjs",
     "e2e": "ng e2e",
     "build": "ng build",
     "lint": "ng lint --fix && npm run lint:scss",
