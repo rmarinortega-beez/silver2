@@ -8,7 +8,7 @@ source: mixed
 
 ## Resumen ejecutivo
 
-Silver2 debe ser el único frontend de usuario: navegación y páginas integradas en su aplicación Angular, sin cargar las aplicaciones web de Warren, MJ o Murray desde sus servidores ni mostrarlas en iframes. Los backends continúan siendo servicios locales independientes. La primera decisión arquitectónica que bloquea la ejecución es acordar cómo se consumen sus APIs desde el origen de Silver2 y qué significa separar Bolt del backend actual de Warren.
+Silver2 debe ser el único frontend de usuario: navegación y páginas integradas en su aplicación Angular, sin cargar las aplicaciones web de Warren, MJ o Murray desde sus servidores ni mostrarlas en iframes. Los backends continúan siendo servicios locales independientes. Los bloqueos de arquitectura que quedan son concretar cómo se consumen las APIs desde el origen local de Silver2 y evaluar cómo extraer la gestión de Bolt a un backend propio.
 
 Este documento es un plan de trabajo, no una aprobación de las propuestas de extracción ni un contrato definitivo de API. El código de cada repositorio sigue siendo la evidencia del comportamiento implementado.
 
@@ -16,10 +16,10 @@ Este documento es un plan de trabajo, no una aprobación de las propuestas de ex
 
 | Categoría | Contenido |
 |---|---|
-| Decisión explícita del usuario | Un solo frontend integrado en Silver2; separar Rally del resto de Warren y Bolt de Warren; conservar los backends como microservicios, con posible división de Warren por evaluar. Silver2 debe poder usar Parker sin incorporar gestión amplia del servicio. Las notificaciones de Warren se presentan en el centro global de notificaciones de Silver2, no en un panel propio de Warren. |
+| Decisión explícita del usuario | Un solo frontend local integrado en Silver2; backends como servicios separados; separar Rally del resto de Warren y sacar la gestión de Bolt a un backend propio si es técnicamente viable. Silver2 debe poder usar Parker sin incorporar gestión amplia del servicio. Las notificaciones de Warren se presentan en el centro global de notificaciones de Silver2, no en un panel propio de Warren. |
 | Hechos verificados en repositorios | Silver2 es Angular standalone, aloja Concord localmente y ahora tiene un primer centro global de notificaciones en el header, conectado al adaptador de eventos de Warren. Warren tiene frontend React y backend Spring Boot que sirve la UI compilada en producción; Bolt y Rally API residen hoy en Warren. MJ expone `mountMjApp`. Murray tiene UI React y backend/API propios. Parker es un servicio macOS/CLI sin frontend ni API de red; Warren ya invoca esa CLI desde su backend para entregar recordatorios. |
 | Propuesta de este plan | Integrar por capacidades detrás de rutas Silver2, establecer contratos de API y pruebas de paridad, y posponer cambios de persistencia o despliegue hasta acordar fronteras y propiedad de datos. |
-| Pregunta abierta | Qué tecnología de UI se usará por módulo, cómo se enrutarán/protegerán las APIs desde Silver2, qué mecanismo local mínimo permitirá a Silver2 invocar Parker y si Bolt tendrá backend desplegable independiente. |
+| Pregunta abierta | Qué tecnología de UI se usará para MJ, cómo se enrutarán/protegerán las APIs desde el origen local de Silver2, qué mecanismo local mínimo permitirá invocar directamente Parker y si es viable extraer Bolt con ownership/recuperación seguros. |
 
 ## Avance de ejecución
 
@@ -51,7 +51,7 @@ Este documento es un plan de trabajo, no una aprobación de las propuestas de ex
 |---|---|---|
 | Warren — Rally | Organización y credenciales; proyectos, equipos y personas; Feature/User Story/Task; importación y publicación Markdown; milestones; planificación y paquetes de release; marcas de despliegue. | La UI React vive en `Warren repository/00_FRONT`; el backend Spring Boot en `01_BACK` ofrece estas APIs y persiste en SQLite. Rally es el único proveedor implementado. La propuesta de contrato neutral en Pandora está marcada `proposed`, no es un contrato aprobado. |
 | Warren — resto | Planificación personal, capturas e ideas, tareas, recordatorios, propuestas de tareas para revisión, avisos/notificaciones y otras capacidades no específicas del proveedor. | Actualmente comparte backend y aplicación con Rally. Los recordatorios los persiste Warren y se entregan a través de Parker; Parker no almacena calendarios ni recurrencias. Clasificar cada pantalla y endpoint antes de moverlos. |
-| Bolt | Configurar workspaces y allowlists; revisar planes y estado de jobs; progreso; confirmaciones explícitas; ejecuciones de prompts reutilizables. | El runner vive en `Warren repository/bolt_runner`; el backend Warren contiene las rutas, persistencia y planificación de jobs. Por lo tanto, “separar Bolt de Warren” requiere más que mover una pantalla: hay que definir y extraer una frontera de servicio o aprobar una frontera lógica temporal. |
+| Bolt | Configurar workspaces y allowlists; revisar planes y estado de jobs; progreso; confirmaciones explícitas; ejecuciones de prompts reutilizables. | El runner vive en `Warren repository/bolt_runner`; el backend Warren contiene las rutas, persistencia y planificación de jobs. La meta confirmada es extraer la gestión a un backend propio si es viable; la separación requiere una frontera de servicio real, no solo mover la pantalla, y un plan de ownership/recuperación compatible. |
 | MJ | Importar/retirar referencias a repositorios; estado, cambios, diff, historial, ramas, operaciones Git y gestión de Pull Requests. | UI React reutilizable con `mountMjApp(element, options)` y backend Spring Boot en `127.0.0.1:51937`. La UI puede montarse dentro de Silver2 sin cargar su shell Vite. El backend opera sobre repositorios locales; sus rutas mutables requieren conservar confirmaciones y validaciones existentes. |
 | Murray | Registrar workspaces autorizados; descubrir y analizar proyectos Java; explorar símbolos, llamadas, evidencia, grafo y código. | UI React en `Murray repository/frontend`; API y almacenamiento propios. El acceso a workspace es de lectura/escritura y no hay autenticación: debe seguir limitado a raíces explícitamente autorizadas y a la máquina de confianza. |
 | Parker | Invocar el envío de notificaciones desde una capacidad integrada en Silver2. | Servicio de usuario macOS instalado mediante `launchd`, observador de documentación y CLI. No escucha en red y el requisito documentado excluye expresamente API, servidor, base de datos e historial. No existe hoy un frontend Parker que se pueda integrar; el nuevo alcance no incluye administrar su watcher ni LaunchAgent. |
@@ -169,12 +169,18 @@ Este documento es un plan de trabajo, no una aprobación de las propuestas de ex
 
 ## Decisiones pendientes antes de comprometer fases
 
-1. ¿Qué estrategia de API local se adopta para Silver2: acceso directo con CORS de allowlist o proxy de desarrollo/empaquetado? ¿Cuál es el origen estable de Silver2?
-2. ¿“Separar Bolt” requiere que Bolt tenga su propio proceso/servicio y persistencia en el primer corte, o primero basta una frontera lógica de API/UI dentro del servicio Warren actual? La recomendación de este plan es exigir frontera de servicio independiente antes de declarar la separación completa.
+1. ¿Qué estrategia de API local se adopta para Silver2, siempre servida en localhost: acceso directo con CORS de allowlist o proxy? ¿Cuál será el origen exacto (esquema, hostname y puerto) en cada modo de ejecución?
+2. ¿Es viable sacar la gestión de Bolt a un backend propio? El análisis debe cubrir API, scheduler, runner, stores, ownership de estado, recuperación y compatibilidad/migración; no declarar la separación hasta que la frontera de servicio esté implementada.
 3. ¿Qué alcance funcional exacto del Warren no-Rally se integra en el primer corte y qué capacidades quedan fuera?
 4. ¿Se acepta `mountMjApp` como puente embebido inicial o se prefiere portar cada pantalla a Angular? Recomendar elegirlo tras un spike comparativo con build, tema, accesibilidad y mantenimiento.
-5. ¿Qué mecanismo local seguro y acotado permitirá usar Parker desde Silver2, dado que el producto actual solo expone CLI y no API de red?
-6. ¿Silver2 seguirá siendo exclusivamente una web app local, o tendrá un contenedor de escritorio? La respuesta afecta origen, descubrimiento de servicios y empaquetado; no cambia la regla de frontend único.
+5. ¿Qué mecanismo local seguro y acotado permitirá invocar directamente Parker desde Silver2, dado que el producto actual solo expone CLI y no API de red? El uso indirecto existente desde recordatorios Warren no implica que Silver2 invoque Parker directamente.
+
+### Aclaraciones confirmadas por el usuario — 2026-12-01
+
+- Silver2 será siempre una aplicación web local servida en `localhost`; no se contempla un contenedor de escritorio. Esto resuelve la anterior duda sobre modo local/escritorio. Sigue pendiente elegir acceso directo con CORS acotado o proxy y fijar el origen exacto (esquema, hostname y puerto), que debe coincidir con las allowlists de cada API.
+- “Separar Bolt” significa sacar su gestión a un backend propio, si el análisis técnico confirma que es viable. El objetivo de separación de servicio queda confirmado; siguen pendientes el diseño de extracción y la viabilidad respecto de API, scheduler, runner, stores SQLite, workspaces/allowlists, confirmaciones, recuperación y compatibilidad/migración de estado.
+- Se mantienen las decisiones previas: frontend único en Silver2; backends como servicios separados; alcance de Parker limitado a poder usar el envío de notificaciones, sin trasladar su administración general; notificaciones de Warren en el centro global de Silver2.
+- Estas aclaraciones no cierran la estrategia de integración de MJ (montaje local de `mountMjApp` frente a portación Angular), el mecanismo local específico para invocar Parker desde Silver2, ni la priorización del alcance Warren no-Rally para cada corte.
 
 ### Evidencia revisada para las decisiones de origen y empaquetado — 2026-11-30
 
