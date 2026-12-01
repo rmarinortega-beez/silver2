@@ -1,4 +1,5 @@
 :root {
+  --warren-font-family: 'Manrope', system-ui, sans-serif;
   --body-font-family: 'Roboto', system-ui, 'Helvetica Neue Light', 'Helvetica Neue', Helvetica,
     Arial, 'Lucida Grande', sans-serif;
   --mat-toolbar-title-text-font: var(--body-font-family);
@@ -25,6 +26,46 @@
   --topmenu-dropdown-item-active-text-color: var(--mat-sys-primary);
   --mat-toolbar-standard-height: 4rem;
   --mat-toolbar-mobile-height: 3.5rem;
+}
+
+@font-face {
+  font-family: Manrope;
+  font-style: normal;
+  font-weight: 200 800;
+  src: url('/fonts/manrope-latin-wght-normal.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: Manrope;
+  font-style: normal;
+  font-weight: 200 800;
+  src: url('/fonts/manrope-latin-ext-wght-normal.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0,
+    U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+app-rally,
+app-milestones,
+app-personal-planning,
+app-reminders {
+  font-family: var(--warren-font-family);
+  font-size: 0.875rem;
+  line-height: 1.5;
+
+  --mat-sys-body-large-font: var(--warren-font-family);
+  --mat-sys-body-medium-font: var(--warren-font-family);
+  --mat-sys-body-small-font: var(--warren-font-family);
+  --mat-sys-label-large-font: var(--warren-font-family);
+  --mat-sys-label-medium-font: var(--warren-font-family);
+  --mat-sys-label-small-font: var(--warren-font-family);
+  --mat-sys-title-large-font: var(--warren-font-family);
+  --mat-sys-title-medium-font: var(--warren-font-family);
+  --mat-sys-title-small-font: var(--warren-font-family);
 }
 
 *,
