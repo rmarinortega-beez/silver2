@@ -1,0 +1,1033 @@
+<section class="rally-page" aria-labelledby="rally-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">{{ 'rally.eyebrow' | translate }}</p>
+      <h1 id="rally-title">{{ 'rally.title' | translate }}</h1>
+      <p>{{ 'rally.description' | translate }}</p>
+    </div>
+    <div class="page-actions">
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-expanded]="dashboardEditorOpen()"
+        aria-controls="rally-card-editor"
+        (click)="toggleDashboardEditor()"
+      >
+        {{
+          (dashboardEditorOpen()
+            ? 'rally.dashboard.closeEditor'
+            : 'rally.dashboard.openEditor') | translate
+        }}
+      </button>
+      <button mat-stroked-button type="button" [disabled]="loading()" (click)="load()">
+        {{ (loading() ? 'rally.refreshing' : 'rally.refresh') | translate }}
+      </button>
+    </div>
+  </header>
+
+  <mat-card appearance="outlined" class="project-card">
+    <label for="rally-project">{{ 'rally.project' | translate }}</label>
+    <select
+      id="rally-project"
+      name="project"
+      [value]="selectedProjectId()"
+      [disabled]="loading() || !projects().length || busyStoryId() !== null"
+      (change)="selectProject($any($event.target).value)"
+    >
+      @for (project of projects(); track project.id) {
+        <option [value]="project.id">{{ project.name }}</option>
+      }
+    </select>
+    @if (selectedProject(); as project) {
+      <p class="project-context">
+        {{ 'rally.team' | translate }} ·
+        {{ selectedTeam()?.name ?? ('rally.noTeam' | translate) }}
+        @if (selectedTeam(); as team) {
+          <span>({{ team.people.length }} {{ 'rally.teamMembers' | translate }})</span>
+        }
+      </p>
+    }
+  </mat-card>
+
+  @if (error()) {
+    <div class="error-message" role="alert">
+      <span>{{ error() }}</span>
+      <button mat-button type="button" (click)="load()">{{ 'rally.retry' | translate }}</button>
+    </div>
+  }
+  @if (notice()) {
+    <p class="save-notice" role="status">{{ notice() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="empty-state" role="status">{{ 'rally.loading' | translate }}</p>
+  } @else if (!projects().length) {
+    <mat-card appearance="outlined" class="empty-state">
+      <h2>{{ 'rally.noProjectsTitle' | translate }}</h2>
+      <p>{{ 'rally.noProjects' | translate }}</p>
+    </mat-card>
+  } @else {
+    <section class="metrics" aria-label="{{ 'rally.summary' | translate }}">
+      <mat-card appearance="outlined"><strong>{{ metrics().total }}</strong><span>{{ 'rally.metrics.stories' | translate }}</span></mat-card>
+      <mat-card appearance="outlined"><strong>{{ metrics().blocked }}</strong><span>{{ 'rally.metrics.blocked' | translate }}</span></mat-card>
+      <mat-card appearance="outlined"><strong>{{ metrics().stale }}</strong><span>{{ 'rally.metrics.stale' | translate }}</span></mat-card>
+      <mat-card appearance="outlined"><strong>{{ metrics().accepted }}</strong><span>{{ 'rally.metrics.accepted' | translate }}</span></mat-card>
+    </section>
+
+    <mat-card
+      appearance="outlined"
+      class="dashboard-editor"
+      id="rally-card-editor"
+      [hidden]="!dashboardEditorOpen()"
+      aria-labelledby="rally-card-editor-title"
+    >
+        <div>
+          <h2 id="rally-card-editor-title">{{ 'rally.dashboard.editorTitle' | translate }}</h2>
+          <p>{{ 'rally.dashboard.editorDescription' | translate }}</p>
+        </div>
+        @if (orderedGroups().length) {
+          <ol class="dashboard-editor-list">
+            @for (group of orderedGroups(); track group.feature._ref; let position = $index) {
+              <li class="dashboard-editor-row">
+                <span class="dashboard-editor-position">{{ position + 1 }}</span>
+                <strong>{{ featureCardLabel(group) }}</strong>
+                <div class="dashboard-editor-actions">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [disabled]="position === 0"
+                    [attr.aria-label]="'rally.dashboard.moveUp' | translate: { name: featureCardLabel(group) }"
+                    (click)="moveFeatureCard(group.feature._ref ?? '', -1)"
+                  >↑</button>
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [disabled]="position === orderedGroups().length - 1"
+                    [attr.aria-label]="'rally.dashboard.moveDown' | translate: { name: featureCardLabel(group) }"
+                    (click)="moveFeatureCard(group.feature._ref ?? '', 1)"
+                  >↓</button>
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [attr.aria-pressed]="isFeatureCardHidden(group.feature._ref ?? '')"
+                    [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: featureCardLabel(group) }"
+                    (click)="toggleFeatureCard(group.feature._ref ?? '')"
+                  >
+                    {{
+                      (isFeatureCardHidden(group.feature._ref ?? '')
+                        ? 'rally.dashboard.cardHiddenState'
+                        : 'rally.dashboard.cardVisible') | translate
+                    }}
+                  </button>
+                </div>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p>{{ 'rally.noStories' | translate }}</p>
+        }
+        @if (allTeamMemberCards().length) {
+          <section class="member-card-editor" aria-labelledby="rally-member-cards-title">
+            <h3 id="rally-member-cards-title">{{ 'rally.dashboard.memberCardsTitle' | translate }}</h3>
+            <ol class="dashboard-editor-list">
+              @for (member of allTeamMemberCards(); track member.id; let position = $index) {
+                <li class="dashboard-editor-row">
+                  <span class="dashboard-editor-position">{{ position + 1 }}</span>
+                  <strong>{{ member.name }}</strong>
+                  <div class="dashboard-editor-actions">
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      [disabled]="position === 0"
+                      [attr.aria-label]="'rally.dashboard.moveUp' | translate: { name: member.name }"
+                      (click)="moveMemberCard(member.id, -1)"
+                    >↑</button>
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      [disabled]="position === allTeamMemberCards().length - 1"
+                      [attr.aria-label]="'rally.dashboard.moveDown' | translate: { name: member.name }"
+                      (click)="moveMemberCard(member.id, 1)"
+                    >↓</button>
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      [attr.aria-pressed]="isMemberCardHidden(member.id)"
+                      [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: member.name }"
+                      (click)="toggleMemberCard(member.id)"
+                    >
+                      {{
+                        (isMemberCardHidden(member.id)
+                          ? 'rally.dashboard.cardHiddenState'
+                          : 'rally.dashboard.cardVisible') | translate
+                      }}
+                    </button>
+                  </div>
+                </li>
+              }
+            </ol>
+          </section>
+        }
+        <section class="member-card-editor" aria-labelledby="rally-unassigned-card-title">
+          <h3 id="rally-unassigned-card-title">{{ 'rally.dashboard.unassignedCardTitle' | translate }}</h3>
+          <div class="dashboard-editor-row">
+            <span class="dashboard-editor-position">•</span>
+            <strong>{{ 'rally.dashboard.unassignedCardDescription' | translate }}</strong>
+            <div class="dashboard-editor-actions">
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-pressed]="unassignedCardHidden()"
+                [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: ('rally.dashboard.unassignedCardTitle' | translate) }"
+                (click)="toggleUnassignedCard()"
+              >
+                {{
+                  (unassignedCardHidden()
+                    ? 'rally.dashboard.cardHiddenState'
+                    : 'rally.dashboard.cardVisible') | translate
+                }}
+              </button>
+            </div>
+          </div>
+        </section>
+        <section class="member-card-editor" aria-labelledby="rally-project-overview-title">
+          <h3 id="rally-project-overview-title">{{ 'rally.dashboard.projectOverviewTitle' | translate }}</h3>
+          <div class="dashboard-editor-row">
+            <span class="dashboard-editor-position">•</span>
+            <strong>{{ 'rally.dashboard.projectOverviewDescription' | translate }}</strong>
+            <div class="dashboard-editor-actions">
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-pressed]="overviewCardHidden()"
+                [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: ('rally.dashboard.projectOverviewTitle' | translate) }"
+                (click)="toggleOverviewCard()"
+              >
+                {{
+                  (overviewCardHidden()
+                    ? 'rally.dashboard.cardHiddenState'
+                    : 'rally.dashboard.cardVisible') | translate
+                }}
+              </button>
+            </div>
+          </div>
+        </section>
+        <section class="member-card-editor" aria-labelledby="rally-state-summary-title">
+          <h3 id="rally-state-summary-title">{{ 'rally.dashboard.stateSummaryTitle' | translate }}</h3>
+          <div class="dashboard-editor-row">
+            <span class="dashboard-editor-position">•</span>
+            <strong>{{ 'rally.dashboard.stateSummaryDescription' | translate }}</strong>
+            <div class="dashboard-editor-actions">
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-pressed]="stateSummaryCardHidden()"
+                [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: ('rally.dashboard.stateSummaryTitle' | translate) }"
+                (click)="toggleStateSummaryCard()"
+              >
+                {{
+                  (stateSummaryCardHidden()
+                    ? 'rally.dashboard.cardHiddenState'
+                    : 'rally.dashboard.cardVisible') | translate
+                }}
+              </button>
+            </div>
+          </div>
+        </section>
+        <section class="member-card-editor" aria-labelledby="rally-stale-card-title">
+          <h3 id="rally-stale-card-title">{{ 'rally.dashboard.staleCardTitle' | translate }}</h3>
+          <div class="dashboard-editor-row">
+            <span class="dashboard-editor-position">•</span>
+            <strong>{{ 'rally.dashboard.staleCardDescription' | translate }}</strong>
+            <div class="dashboard-editor-actions">
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-pressed]="staleCardHidden()"
+                [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: ('rally.dashboard.staleCardTitle' | translate) }"
+                (click)="toggleStaleCard()"
+              >
+                {{
+                  (staleCardHidden()
+                    ? 'rally.dashboard.cardHiddenState'
+                    : 'rally.dashboard.cardVisible') | translate
+                }}
+              </button>
+            </div>
+          </div>
+        </section>
+    </mat-card>
+    <p class="visually-hidden" role="status">{{ dashboardLayoutStatus() }}</p>
+
+    <search class="story-search" aria-label="{{ 'rally.filters' | translate }}">
+      <label id="rally-search-label" for="rally-search">{{ 'rally.search' | translate }}</label>
+      <input
+        id="rally-search"
+        name="search"
+        type="search"
+        autocomplete="off"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+      />
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'rally.stateFilter' | translate }}</mat-label>
+        <mat-select
+          name="states"
+          multiple
+          [placeholder]="'rally.allStates' | translate"
+          [ngModel]="selectedStates()"
+          (ngModelChange)="selectedStates.set($event)"
+        >
+          @for (state of stateOptions; track state) {
+            <mat-option [value]="state">{{ state }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'rally.assigneeFilter' | translate }}</mat-label>
+        <mat-select
+          name="assignees"
+          multiple
+          [placeholder]="'rally.allAssignees' | translate"
+          [ngModel]="selectedAssignees()"
+          (ngModelChange)="selectedAssignees.set($event)"
+        >
+          @for (assignee of assigneeOptions(); track assignee) {
+            <mat-option [value]="assignee">
+              {{ assignee === 'Unassigned' ? ('rally.unassigned' | translate) : assignee }}
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </search>
+
+    @if (!overviewCardHidden()) {
+      <section class="team-workload" aria-labelledby="rally-project-pulse-title">
+        <header class="team-workload-heading">
+          <div>
+            <p class="eyebrow">{{ 'rally.dashboard.projectPulseEyebrow' | translate }}</p>
+            <h2 id="rally-project-pulse-title">
+              {{ selectedProject()?.name ?? ('rally.dashboard.projectOverviewTitle' | translate) }}
+            </h2>
+            <p>
+              {{ selectedTeam()?.name ?? ('rally.noTeam' | translate) }}
+              · {{ 'rally.dashboard.currentFilteredWork' | translate }}
+            </p>
+          </div>
+        </header>
+        <section class="metrics" aria-label="{{ 'rally.dashboard.projectOverviewTitle' | translate }}">
+          <mat-card appearance="outlined">
+            <span>{{ 'rally.dashboard.openStories' | translate }}</span>
+            <strong>{{ overviewMetrics().open }}</strong>
+            <span>
+              {{ overviewMetrics().inProgress }}
+              {{ 'rally.dashboard.inProgress' | translate }}
+            </span>
+          </mat-card>
+          <mat-card appearance="outlined">
+            <span>{{ 'rally.metrics.blocked' | translate }}</span>
+            <strong>{{ overviewMetrics().blocked }}</strong>
+            <span>{{ 'rally.dashboard.blockedHint' | translate }}</span>
+          </mat-card>
+          <mat-card appearance="outlined">
+            <span>{{ 'rally.metrics.stale' | translate }}</span>
+            <strong>{{ overviewMetrics().stale }}</strong>
+            <span>{{ 'rally.dashboard.staleHint' | translate }}</span>
+          </mat-card>
+          <mat-card appearance="outlined">
+            <span>{{ 'rally.metrics.accepted' | translate }}</span>
+            <strong>{{ overviewMetrics().accepted }}</strong>
+            <span>{{ 'rally.dashboard.acceptedHint' | translate }}</span>
+          </mat-card>
+        </section>
+      </section>
+    }
+
+    @if (!stateSummaryCardHidden()) {
+      <section class="team-workload" aria-labelledby="rally-state-summary-card-title">
+        <article class="team-member-card state-summary-card">
+          <header>
+            <div>
+              <p class="eyebrow">{{ 'rally.dashboard.stateSummaryEyebrow' | translate }}</p>
+              <h2 id="rally-state-summary-card-title">
+                {{ 'rally.dashboard.stateSummaryTitle' | translate }}
+              </h2>
+            </div>
+          </header>
+          <dl class="state-summary-list">
+            @for (item of stateSummary(); track item.state) {
+              <div>
+                <dt>{{ item.state }}</dt>
+                <dd>{{ item.count }}</dd>
+              </div>
+            }
+          </dl>
+        </article>
+      </section>
+    }
+
+    @if (!staleCardHidden()) {
+      <section class="team-workload" aria-labelledby="rally-stale-stories-title">
+        <article class="team-member-card stale-stories-card">
+          <header>
+            <div>
+              <p class="eyebrow">{{ 'rally.dashboard.staleEyebrow' | translate }}</p>
+              <h2 id="rally-stale-stories-title">{{ 'rally.dashboard.staleCardTitle' | translate }}</h2>
+            </div>
+            <span>{{ filteredStaleStories().length }} {{ 'rally.storyCount' | translate }}</span>
+          </header>
+          <div class="stale-story-filters">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'rally.stateFilter' | translate }}</mat-label>
+              <mat-select
+                name="staleStates"
+                multiple
+                [placeholder]="'rally.allStates' | translate"
+                [ngModel]="staleSelectedStates()"
+                (ngModelChange)="staleSelectedStates.set($event); persistStaleFilters()"
+              >
+                @for (state of stateOptions; track state) {
+                  <mat-option [value]="state">{{ state }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'rally.assigneeFilter' | translate }}</mat-label>
+              <mat-select
+                name="staleAssignees"
+                multiple
+                [placeholder]="'rally.allAssignees' | translate"
+                [ngModel]="staleSelectedAssignees()"
+                (ngModelChange)="staleSelectedAssignees.set($event); persistStaleFilters()"
+              >
+                @for (assignee of staleAssigneeOptions(); track assignee) {
+                  <mat-option [value]="assignee">
+                    {{ assignee === 'Unassigned' ? ('rally.unassigned' | translate) : assignee }}
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+          @if (filteredStaleStories().length) {
+            <ul class="stale-story-list">
+              @for (entry of filteredStaleStories(); track entry.story.ObjectID ?? entry.story._ref) {
+                <li>
+                  <button
+                    type="button"
+                    class="team-member-story"
+                    [attr.aria-label]="'rally.storyDetails.open' | translate: { id: storyId(entry.story) }"
+                    (click)="openStoryDetail(entry.story, storyDetailDialog)"
+                  >
+                    <span class="team-member-story-id">{{ storyId(entry.story) }}</span>
+                    <span class="team-member-story-name">{{ entry.story.Name }}</span>
+                    <span class="team-member-story-meta">
+                      {{ entry.feature.FormattedID }} · {{ storyAssignee(entry.story) || ('rally.unassigned' | translate) }}
+                      · {{ entry.story.ScheduleState ?? 'New' }}
+                    </span>
+                    <span class="stale-story-age">
+                      {{ 'rally.dashboard.daysAgo' | translate: { days: entry.ageDays } }}
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p>{{ 'rally.dashboard.noStaleStories' | translate }}</p>
+          }
+        </article>
+      </section>
+    }
+
+    @if (loadingGroups()) {
+      <p class="empty-state" role="status">{{ 'rally.loadingStories' | translate }}</p>
+    } @else if (!matchingGroups().length) {
+      <mat-card appearance="outlined" class="empty-state">
+        <p>
+          {{
+            !groups().length
+              ? ('rally.noStories' | translate)
+              : ('rally.noMatches' | translate)
+          }}
+        </p>
+      </mat-card>
+    } @else {
+      @if (!unassignedCardHidden() && unassignedGroups().length) {
+        <section class="team-workload" aria-labelledby="unassigned-workload-title">
+          <header class="team-workload-heading">
+            <div>
+              <p class="eyebrow">{{ 'rally.dashboard.unassignedEyebrow' | translate }}</p>
+              <h2 id="unassigned-workload-title">{{ 'rally.dashboard.unassignedCardTitle' | translate }}</h2>
+            </div>
+            <span class="story-count">
+              {{ unassignedStoryCount() }} {{ 'rally.storyCount' | translate }}
+            </span>
+          </header>
+          <div class="team-member-card-grid">
+            @for (group of unassignedGroups(); track group.feature._ref) {
+              <article class="team-member-card unassigned-feature-card">
+                <header>
+                  <h3>
+                    {{ group.feature.FormattedID }}
+                    {{ group.feature.Name ?? group.feature._refObjectName }}
+                  </h3>
+                  @if (group.stories.length) {
+                    <span>{{ group.stories.length }} {{ 'rally.storyCount' | translate }}</span>
+                  }
+                </header>
+                @if (group.stories.length) {
+                  <ul>
+                    @for (story of group.stories; track story.ObjectID ?? story._ref) {
+                      <li>
+                        <button
+                          type="button"
+                          class="team-member-story"
+                          [attr.aria-label]="'rally.storyDetails.open' | translate: { id: storyId(story) }"
+                          (click)="openStoryDetail(story, storyDetailDialog)"
+                        >
+                          <span class="team-member-story-id">{{ storyId(story) }}</span>
+                          <span class="team-member-story-name">{{ story.Name }}</span>
+                          <span class="team-member-story-meta">
+                            {{ story.ScheduleState ?? 'New' }} ·
+                            {{ storyAssignee(story) || ('rally.unassigned' | translate) }}
+                          </span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p>{{ 'rally.dashboard.emptyFeatureUnassigned' | translate }}</p>
+                }
+              </article>
+            }
+          </div>
+        </section>
+      }
+      @if (visibleTeamMemberCards().length) {
+        <section class="team-workload" aria-labelledby="team-workload-title">
+          <header class="team-workload-heading">
+            <div>
+              <p class="eyebrow">{{ 'rally.dashboard.teamWorkloadEyebrow' | translate }}</p>
+              <h2 id="team-workload-title">{{ 'rally.dashboard.teamWorkloadTitle' | translate }}</h2>
+            </div>
+          </header>
+          <div class="team-member-card-grid">
+            @for (member of visibleTeamMemberCards(); track member.id) {
+              <article class="team-member-card">
+                <header>
+                  <h3>{{ member.name }}</h3>
+                  <span>{{ member.stories.length }} {{ 'rally.storyCount' | translate }}</span>
+                </header>
+                @if (member.stories.length) {
+                  <ul>
+                    @for (entry of member.stories; track entry.story.ObjectID ?? entry.story._ref) {
+                      <li>
+                        <button
+                          type="button"
+                          class="team-member-story"
+                          [attr.aria-label]="'rally.storyDetails.open' | translate: { id: storyId(entry.story) }"
+                          (click)="openStoryDetail(entry.story, storyDetailDialog)"
+                        >
+                          <span class="team-member-story-id">{{ storyId(entry.story) }}</span>
+                          <span class="team-member-story-name">{{ entry.story.Name }}</span>
+                          <span class="team-member-story-meta">
+                            {{ entry.feature.FormattedID }} · {{ entry.story.ScheduleState ?? 'New' }}
+                          </span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p>{{ 'rally.dashboard.noMemberStories' | translate }}</p>
+                }
+              </article>
+            }
+          </div>
+        </section>
+      }
+      @if (visibleGroups().length) {
+        <div class="feature-groups">
+          @for (group of visibleGroups(); track group.feature._ref) {
+            <mat-card appearance="outlined" class="feature-card">
+            <header class="feature-heading">
+              <div>
+                <p class="eyebrow">{{ group.feature.FormattedID }}</p>
+                <h2>{{ group.feature.Name ?? group.feature._refObjectName }}</h2>
+              </div>
+              <span class="story-count">
+                {{ group.stories.length }} {{ 'rally.storyCount' | translate }}
+              </span>
+            </header>
+
+            @if (group.feature.Description) {
+              <p class="feature-description">{{ group.feature.Description }}</p>
+            }
+
+            @if (group.stories.length) {
+              <ul class="story-list">
+                @for (story of group.stories; track story.ObjectID ?? story._ref) {
+                  <li>
+                    <article class="story-row">
+                      <div class="story-main">
+                        <span class="story-id">{{ storyId(story) }}</span>
+                        <h3>{{ story.Name }}</h3>
+                        @if (story.Description) {
+                          <p>{{ story.Description }}</p>
+                        }
+                      </div>
+                      <div class="story-meta">
+                        @if (story.ScheduleState) {
+                          <span class="state">{{ story.ScheduleState }}</span>
+                        }
+                        @if (story.Blocked) {
+                          <span class="flag blocked">{{ 'rally.metrics.blocked' | translate }}</span>
+                        }
+                        @if (story.Ready) {
+                          <span class="flag ready">{{ 'rally.ready' | translate }}</span>
+                        }
+                        @if (storyAssignee(story); as assignee) {
+                          <span>{{ 'rally.assignee' | translate }} · {{ assignee }}</span>
+                        }
+                        @if (story.PlanEstimate !== null && story.PlanEstimate !== undefined) {
+                          <span>{{ 'rally.points' | translate }} · {{ story.PlanEstimate }}</span>
+                        }
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          [attr.aria-label]="'rally.storyDetails.open' | translate: { id: storyId(story) }"
+                          (click)="openStoryDetail(story, storyDetailDialog)"
+                        >{{ 'rally.storyDetails.open' | translate }}</button>
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          [disabled]="busyStoryId() !== null"
+                          (click)="startEditing(story)"
+                        >{{ 'rally.editStory' | translate }}</button>
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          [attr.aria-expanded]="expandedTaskStoryId() === storyId(story)"
+                          [attr.aria-controls]="'story-tasks-' + storyId(story)"
+                          [disabled]="busyTaskId() !== null"
+                          (click)="toggleStoryTasks(story)"
+                        >
+                          {{
+                            (expandedTaskStoryId() === storyId(story)
+                              ? 'rally.tasks.hide'
+                              : 'rally.tasks.show') | translate
+                          }}
+                        </button>
+                      </div>
+                    </article>
+                    <section
+                      class="story-tasks"
+                      [id]="'story-tasks-' + storyId(story)"
+                      [hidden]="expandedTaskStoryId() !== storyId(story)"
+                      [attr.aria-label]="'rally.tasks.heading' | translate: { id: storyId(story) }"
+                    >
+                        <header class="tasks-heading">
+                          <h4>{{ 'rally.tasks.heading' | translate: { id: storyId(story) } }}</h4>
+                          @if (storyTasks()[storyId(story)]; as tasks) {
+                            <span>{{ tasks.length }} {{ 'rally.tasks.count' | translate }}</span>
+                          }
+                        </header>
+                        @if (loadingTasksStoryId() === storyId(story)) {
+                          <p role="status">{{ 'rally.tasks.loading' | translate }}</p>
+                        } @else if (taskLoadError()) {
+                          <div class="error-message" role="alert">
+                            <span>{{ taskLoadError() }}</span>
+                            <button mat-button type="button" (click)="reloadStoryTasks(story)">
+                              {{ 'rally.retry' | translate }}
+                            </button>
+                          </div>
+                        } @else if (storyTasks()[storyId(story)]?.length) {
+                          <ul class="task-list">
+                            @for (task of storyTasks()[storyId(story)]; track task.ObjectID ?? task._ref) {
+                              <li>
+                                <button
+                                  class="task-row"
+                                  type="button"
+                                  [attr.aria-pressed]="selectedTask()?.task === task"
+                                  (click)="openTask(storyId(story), task)"
+                                >
+                                  <span class="task-id">{{ taskId(task) }}</span>
+                                  <span class="task-name">{{ task.Name }}</span>
+                                  <span class="state">{{ task.State ?? 'Defined' }}</span>
+                                  <span>{{ task.Owner?._refObjectName ?? ('rally.unassigned' | translate) }}</span>
+                                </button>
+                              </li>
+                            }
+                          </ul>
+                        } @else {
+                          <p>{{ 'rally.tasks.empty' | translate }}</p>
+                        }
+
+                        @if (selectedTask(); as selected) {
+                          @if (selected.storyId === storyId(story)) {
+                            <section class="task-detail" [attr.aria-labelledby]="'task-detail-title-' + storyId(story)">
+                              <header class="tasks-heading">
+                                <div>
+                                  <p class="eyebrow">{{ taskId(selected.task) }}</p>
+                                  <h5 [id]="'task-detail-title-' + storyId(story)">{{ selected.task.Name }}</h5>
+                                </div>
+                                <button
+                                  mat-stroked-button
+                                  type="button"
+                                  [attr.aria-expanded]="taskEditDraft() !== null"
+                                  [attr.aria-controls]="'task-editor-' + storyId(story)"
+                                  [disabled]="busyTaskId() !== null"
+                                  (click)="taskEditDraft() ? cancelTaskEditing() : startEditingTask(selected.task)"
+                                >
+                                  {{
+                                    (taskEditDraft()
+                                      ? 'rally.tasks.cancelEdit'
+                                      : 'rally.tasks.edit') | translate
+                                  }}
+                                </button>
+                              </header>
+                              @if (taskWriteError()) {
+                                <p class="editor-error" role="alert">{{ taskWriteError() }}</p>
+                              }
+                              <div
+                                class="task-editor-container"
+                                [id]="'task-editor-' + storyId(story)"
+                              >
+                              @if (taskEditDraft(); as draft) {
+                                <form
+                                  class="task-editor editor-grid"
+                                  (ngSubmit)="requestTaskSave(saveDialog)"
+                                  [attr.aria-labelledby]="'task-editor-title-' + storyId(story)"
+                                >
+                                  <h5 [id]="'task-editor-title-' + storyId(story)">
+                                    {{ 'rally.tasks.editing' | translate: { id: taskId(selected.task) } }}
+                                  </h5>
+                                  <label>
+                                    {{ 'rally.tasks.fields.name' | translate }}
+                                    <input
+                                      name="taskName"
+                                      type="text"
+                                      maxlength="250"
+                                      required
+                                      [ngModel]="draft.Name"
+                                      (ngModelChange)="updateTaskDraft({ Name: $event })"
+                                    />
+                                  </label>
+                                  <label>
+                                    {{ 'rally.tasks.fields.state' | translate }}
+                                    <select
+                                      name="taskState"
+                                      [ngModel]="draft.State"
+                                      (ngModelChange)="updateTaskDraft({ State: $event })"
+                                    >
+                                      @for (state of ['Defined', 'In-Progress', 'Completed']; track state) {
+                                        <option [value]="state">{{ state }}</option>
+                                      }
+                                      @if (!['Defined', 'In-Progress', 'Completed'].includes(draft.State)) {
+                                        <option [value]="draft.State">{{ draft.State }}</option>
+                                      }
+                                    </select>
+                                  </label>
+                                  <label>
+                                    {{ 'rally.tasks.fields.owner' | translate }}
+                                    <select
+                                      name="taskOwner"
+                                      [ngModel]="draft.OwnerId"
+                                      (ngModelChange)="updateTaskDraft({ OwnerId: $event })"
+                                    >
+                                      <option value="">{{ 'rally.unassigned' | translate }}</option>
+                                      @if (isUnconfiguredOwner(draft.OwnerId)) {
+                                        <option [value]="draft.OwnerId">
+                                          {{ selected.task.Owner?._refObjectName ?? draft.OwnerId }}
+                                        </option>
+                                      }
+                                      @for (person of roster().people; track person.rallyUserId) {
+                                        <option [value]="person.rallyUserId">{{ person.name }}</option>
+                                      }
+                                    </select>
+                                  </label>
+                                  <label>
+                                    {{ 'rally.tasks.fields.description' | translate }}
+                                    <textarea
+                                      name="taskDescription"
+                                      rows="4"
+                                      [ngModel]="draft.Description"
+                                      (ngModelChange)="updateTaskDraft({ Description: $event })"
+                                    ></textarea>
+                                  </label>
+                                  <label>
+                                    {{ 'rally.tasks.fields.notes' | translate }}
+                                    <textarea
+                                      name="taskNotes"
+                                      rows="3"
+                                      [ngModel]="draft.Notes"
+                                      (ngModelChange)="updateTaskDraft({ Notes: $event })"
+                                    ></textarea>
+                                  </label>
+                                  <div class="editor-actions">
+                                    <button mat-button type="button" (click)="cancelTaskEditing()">
+                                      {{ 'rally.cancel' | translate }}
+                                    </button>
+                                    <button
+                                      mat-flat-button
+                                      type="submit"
+                                      [disabled]="busyTaskId() === taskId(selected.task)"
+                                    >
+                                      {{ 'rally.tasks.save' | translate }}
+                                    </button>
+                                  </div>
+                                </form>
+                              } @else {
+                                <dl class="task-content">
+                                  <dt>{{ 'rally.tasks.fields.state' | translate }}</dt>
+                                  <dd>{{ selected.task.State ?? 'Defined' }}</dd>
+                                  <dt>{{ 'rally.tasks.fields.owner' | translate }}</dt>
+                                  <dd>{{ selected.task.Owner?._refObjectName ?? ('rally.unassigned' | translate) }}</dd>
+                                  <dt>{{ 'rally.tasks.fields.description' | translate }}</dt>
+                                  <dd>{{ selected.task.Description || ('rally.tasks.noDescription' | translate) }}</dd>
+                                  <dt>{{ 'rally.tasks.fields.notes' | translate }}</dt>
+                                  <dd>{{ selected.task.Notes || ('rally.tasks.noNotes' | translate) }}</dd>
+                                </dl>
+                              }
+                              </div>
+                            </section>
+                          }
+                        }
+                    </section>
+                    @if (editingStoryId() === storyId(story)) {
+                      @if (editDraft(); as draft) {
+                        <form
+                          class="story-editor"
+                          (ngSubmit)="requestStorySave(story, saveDialog)"
+                          aria-labelledby="story-editor-title"
+                        >
+                          <h3 id="story-editor-title">
+                            {{ 'rally.editingStory' | translate: { id: storyId(story) } }}
+                          </h3>
+                          @if (writeError()) {
+                            <p class="editor-error" role="alert">{{ writeError() }}</p>
+                          }
+                          <div class="editor-grid">
+                            <label>
+                              {{ 'rally.fields.title' | translate }}
+                              <input
+                                name="storyName"
+                                type="text"
+                                maxlength="250"
+                                required
+                                [ngModel]="draft.Name"
+                                (ngModelChange)="updateDraft({ Name: $event })"
+                              />
+                            </label>
+                            <label>
+                              {{ 'rally.fields.owner' | translate }}
+                              <select
+                                name="storyOwner"
+                                [ngModel]="draft.OwnerId"
+                                (ngModelChange)="updateDraft({ OwnerId: $event })"
+                              >
+                                <option value="">{{ 'rally.unassigned' | translate }}</option>
+                                @if (isUnconfiguredOwner(draft?.OwnerId)) {
+                                  <option [value]="draft?.OwnerId">
+                                    {{ story.Owner?._refObjectName ?? draft?.OwnerId }}
+                                  </option>
+                                }
+                                @for (person of roster().people; track person.rallyUserId) {
+                                  <option [value]="person.rallyUserId">{{ person.name }}</option>
+                                }
+                              </select>
+                            </label>
+                            <label>
+                              {{ 'rally.fields.scheduleState' | translate }}
+                              <select
+                                name="scheduleState"
+                                [ngModel]="draft.ScheduleState"
+                                (ngModelChange)="updateDraft({ ScheduleState: $event })"
+                              >
+                                @for (state of ['New', 'Defined', 'In-Progress', 'Completed', 'Accepted']; track state) {
+                                  <option [value]="state">{{ state }}</option>
+                                }
+                              </select>
+                            </label>
+                            <label>
+                              {{ 'rally.fields.planEstimate' | translate }}
+                              <input
+                                name="planEstimate"
+                                type="number"
+                                min="0"
+                                step="0.5"
+                                [ngModel]="draft.PlanEstimate"
+                                (ngModelChange)="updateDraft({ PlanEstimate: $event })"
+                              />
+                            </label>
+                            <label class="editor-wide">
+                              {{ 'rally.fields.description' | translate }}
+                              <textarea
+                                name="storyDescription"
+                                rows="4"
+                                [ngModel]="draft.Description"
+                                (ngModelChange)="updateDraft({ Description: $event })"
+                              ></textarea>
+                            </label>
+                            <label class="editor-wide">
+                              {{ 'rally.fields.acceptanceCriteria' | translate }}
+                              <textarea
+                                name="acceptanceCriteria"
+                                rows="3"
+                                [ngModel]="draft.AcceptanceCriteria"
+                                (ngModelChange)="updateDraft({ AcceptanceCriteria: $event })"
+                              ></textarea>
+                            </label>
+                            <label class="editor-wide">
+                              {{ 'rally.fields.notes' | translate }}
+                              <textarea
+                                name="storyNotes"
+                                rows="3"
+                                [ngModel]="draft.Notes"
+                                (ngModelChange)="updateDraft({ Notes: $event })"
+                              ></textarea>
+                            </label>
+                            <label class="check-field">
+                              <input
+                                name="storyBlocked"
+                                type="checkbox"
+                                [ngModel]="draft.Blocked"
+                                (ngModelChange)="updateDraft({ Blocked: $event })"
+                              />
+                              {{ 'rally.fields.blocked' | translate }}
+                            </label>
+                            <label class="check-field">
+                              <input
+                                name="storyReady"
+                                type="checkbox"
+                                [ngModel]="draft.Ready"
+                                (ngModelChange)="updateDraft({ Ready: $event })"
+                              />
+                              {{ 'rally.fields.ready' | translate }}
+                            </label>
+                          </div>
+                          <div class="editor-actions">
+                            <button mat-button type="button" (click)="cancelEditing()">
+                              {{ 'rally.cancel' | translate }}
+                            </button>
+                            <button
+                              mat-flat-button
+                              type="submit"
+                              [disabled]="busyStoryId() === storyId(story)"
+                            >
+                              {{ 'rally.saveStory' | translate }}
+                            </button>
+                          </div>
+                        </form>
+                      }
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="empty-feature">{{ 'rally.noStoriesInFeature' | translate }}</p>
+            }
+            </mat-card>
+          }
+        </div>
+      } @else if (!visibleTeamMemberCards().length) {
+        <mat-card appearance="outlined" class="empty-state">
+          <p>{{ 'rally.dashboard.allCardsHidden' | translate }}</p>
+        </mat-card>
+      }
+    }
+  }
+</section>
+
+<dialog
+  #storyDetailDialog
+  class="story-detail-dialog"
+  aria-labelledby="rally-story-detail-title"
+  closedby="any"
+  (close)="closeStoryDetail()"
+>
+  @if (selectedStoryDetail(); as story) {
+    <header class="story-detail-header">
+      <div>
+        <p class="eyebrow">{{ storyId(story) }}</p>
+        <h2 id="rally-story-detail-title">{{ story.Name }}</h2>
+      </div>
+      <form method="dialog" ngNoForm>
+        <button mat-stroked-button type="submit" autofocus>
+          {{ 'rally.storyDetails.close' | translate }}
+        </button>
+      </form>
+    </header>
+
+    <div class="story-detail-summary">
+      <span class="state">{{ story.ScheduleState ?? 'New' }}</span>
+      <span>{{ 'rally.assignee' | translate }} · {{ storyAssignee(story) || ('rally.unassigned' | translate) }}</span>
+      <span>{{ 'rally.points' | translate }} · {{ story.PlanEstimate ?? '—' }}</span>
+      <span>{{ 'rally.fields.blocked' | translate }} · {{ (story.Blocked ? 'rally.storyDetails.yes' : 'rally.storyDetails.no') | translate }}</span>
+      <span>{{ 'rally.fields.ready' | translate }} · {{ (story.Ready ? 'rally.storyDetails.yes' : 'rally.storyDetails.no') | translate }}</span>
+    </div>
+
+    <dl class="story-detail-properties">
+      <div><dt>{{ 'rally.storyDetails.feature' | translate }}</dt><dd>{{ storyDetailValue(storyFeatureLabel(story)) }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.project' | translate }}</dt><dd>{{ storyDetailValue(story.Project?._refObjectName) }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.iteration' | translate }}</dt><dd>{{ storyDetailValue(story.Iteration?._refObjectName) }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.owner' | translate }}</dt><dd>{{ storyDetailValue(story.Owner?._refObjectName) }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.release' | translate }}</dt><dd>{{ storyDetailValue(story.Release?._refObjectName) }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.flowState' | translate }}</dt><dd>{{ storyDetailValue(story.FlowState?._refObjectName) }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.createdBy' | translate }}</dt><dd>{{ storyDetailValue(story.CreatedBy?._refObjectName ?? story.SubmittedBy?._refObjectName) }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.created' | translate }}</dt><dd>{{ storyDetailDate(story.CreationDate) }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.updated' | translate }}</dt><dd>{{ storyDetailDate(story.LastUpdateDate) }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.children' | translate }}</dt><dd>{{ story.DirectChildrenCount ?? '—' }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.appgar' | translate }}</dt><dd>{{ storyDetailValue(story.c_APPGAR) }}</dd></div>
+      <div><dt>{{ 'rally.storyDetails.type' | translate }}</dt><dd>{{ storyDetailValue(story.c_Tipo) }}</dd></div>
+    </dl>
+
+    <div class="story-detail-content">
+      <section>
+        <h3>{{ 'rally.storyDetails.description' | translate }}</h3>
+        <p>{{ story.Description || ('rally.storyDetails.empty' | translate) }}</p>
+      </section>
+      <section>
+        <h3>{{ 'rally.storyDetails.acceptanceCriteria' | translate }}</h3>
+        <p>{{ story['c_CriteriosdeAceptación'] || story.AcceptanceCriteria || ('rally.storyDetails.empty' | translate) }}</p>
+      </section>
+      <section>
+        <h3>{{ 'rally.storyDetails.notes' | translate }}</h3>
+        <p>{{ story.Notes || ('rally.storyDetails.empty' | translate) }}</p>
+      </section>
+    </div>
+  }
+</dialog>
+
+<dialog
+  #saveDialog
+  class="save-dialog"
+  aria-labelledby="rally-save-title"
+  (close)="onSaveDialogClose($event)"
+>
+  <h2 id="rally-save-title">{{ 'rally.confirmSaveTitle' | translate }}</h2>
+  @if (pendingSave(); as pending) {
+    <p>
+      {{ 'rally.confirmSaveMessage' | translate: {
+        id: storyId(pending.story),
+        count: updateCount(pending.updates)
+      } }}
+    </p>
+  } @else if (pendingTaskSave(); as pending) {
+    <p>
+      {{ 'rally.tasks.confirmSaveMessage' | translate: {
+        taskId: taskId(pending.task),
+        storyId: pending.storyId,
+        count: updateCount(pending.updates)
+      } }}
+    </p>
+  }
+  <form method="dialog" ngNoForm>
+    <div class="editor-actions">
+      <button mat-button type="submit" value="cancel" autofocus>
+        {{ 'rally.cancel' | translate }}
+      </button>
+      <button mat-flat-button type="submit" value="confirm">
+        {{ 'rally.confirmSave' | translate }}
+      </button>
+    </div>
+  </form>
+</dialog>

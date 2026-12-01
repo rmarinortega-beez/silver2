@@ -1,0 +1,226 @@
+<section class="milestones-page" aria-labelledby="milestones-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">{{ 'milestones.eyebrow' | translate }}</p>
+      <h1 id="milestones-title">{{ 'milestones.title' | translate }}</h1>
+      <p>{{ 'milestones.description' | translate }}</p>
+    </div>
+  </header>
+
+  @if (loadingProjects()) {
+    <p role="status">{{ 'milestones.loadingProjects' | translate }}</p>
+  } @else if (error() && !projects().length) {
+    <div class="error-message" role="alert">
+      <p>{{ error() }}</p>
+      <button mat-button type="button" (click)="loadProjects()">{{ 'milestones.retry' | translate }}</button>
+    </div>
+  } @else if (!projects().length) {
+    <mat-card appearance="outlined" class="empty-state">
+      <h2>{{ 'milestones.noProjectsTitle' | translate }}</h2>
+      <p>{{ 'milestones.noProjects' | translate }}</p>
+    </mat-card>
+  } @else {
+    <mat-card appearance="outlined" class="project-card">
+      <label for="milestone-project">{{ 'milestones.project' | translate }}</label>
+      <select
+        id="milestone-project"
+        name="project"
+        [value]="selectedProjectId()"
+        [disabled]="busyAssociationId() !== null"
+        (change)="selectProject($any($event.target).value)"
+      >
+        @for (project of projects(); track project.id) {
+          <option [value]="project.id">{{ project.name }}</option>
+        }
+      </select>
+    </mat-card>
+
+    <search class="search-panel" aria-labelledby="milestone-search-title">
+      <form (ngSubmit)="searchMilestones()">
+        <h2 id="milestone-search-title">{{ 'milestones.searchTitle' | translate }}</h2>
+        <label for="milestone-query">{{ 'milestones.searchLabel' | translate }}</label>
+        <div class="search-controls">
+          <input
+            id="milestone-query"
+            name="search"
+            type="search"
+            [value]="query()"
+            (input)="query.set($any($event.target).value)"
+          />
+          <button mat-flat-button type="submit" [disabled]="searching()">
+            {{ (searching() ? 'milestones.searching' : 'milestones.search') | translate }}
+          </button>
+        </div>
+      </form>
+    </search>
+
+    @if (error()) {
+      <div class="error-message" role="alert">
+        <p>{{ error() }}</p>
+        <button mat-button type="button" (click)="retry()">{{ 'milestones.retry' | translate }}</button>
+      </div>
+    }
+
+    <div class="results-layout">
+      <mat-card appearance="outlined" class="results-card">
+        <h2>{{ 'milestones.resultsTitle' | translate }} <span>({{ milestones().length }})</span></h2>
+        @if (searching()) {
+          <p role="status">{{ 'milestones.searching' | translate }}</p>
+        } @else if (!milestones().length) {
+          <p class="empty-state">{{ 'milestones.noResults' | translate }}</p>
+        } @else {
+          <ul class="milestone-list">
+          @for (milestone of milestones(); track milestone._ref ?? milestone.FormattedID) {
+            <li>
+              <button
+                type="button"
+                class="milestone-option"
+                [class.selected]="selectedMilestone()?._ref === milestone._ref"
+                [attr.aria-pressed]="selectedMilestone()?._ref === milestone._ref"
+                [disabled]="busyAssociationId() !== null"
+                (click)="selectMilestone(milestone)"
+                >
+                  <span class="milestone-id">{{ milestone.FormattedID }}</span>
+                  <span class="milestone-copy">
+                    <strong>{{ milestone.Name }}</strong>
+                    <small>
+                      @if (milestone.TargetDate) {
+                        {{ 'milestones.targetDate' | translate }}: {{ milestone.TargetDate }}
+                      } @else {
+                        {{ 'milestones.noTargetDate' | translate }}
+                      }
+                    </small>
+                  </span>
+                  @if (milestone.TotalArtifactCount !== undefined) {
+                    <span class="artifact-count" [attr.aria-label]="'milestones.artifactCount' | translate: { count: milestone.TotalArtifactCount }">
+                      {{ milestone.TotalArtifactCount }}
+                    </span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </mat-card>
+
+      <mat-card appearance="outlined" class="stories-card">
+        @if (!selectedMilestone()) {
+          <p class="empty-state">{{ 'milestones.selectPrompt' | translate }}</p>
+        } @else {
+          <header>
+            <p class="eyebrow">{{ selectedMilestone()?.FormattedID }}</p>
+            <h2>{{ selectedMilestone()?.Name }}</h2>
+            <p>{{ 'milestones.linkedStories' | translate: { count: stories().length } }}</p>
+          </header>
+          @if (loadingStories()) {
+            <p role="status">{{ 'milestones.loadingStories' | translate }}</p>
+          } @else if (!stories().length) {
+            <p class="empty-state">{{ 'milestones.noStories' | translate }}</p>
+          } @else {
+            <ul class="story-list">
+              @for (story of stories(); track story._ref ?? story.FormattedID) {
+                <li>
+                  <span class="milestone-id">{{ story.FormattedID }}</span>
+                  <span class="story-copy">
+                    <strong>{{ story.Name }}</strong>
+                    <small>
+                      {{ story.ScheduleState ?? ('milestones.stateUnavailable' | translate) }}
+                      @if (story.Feature?.FormattedID) {
+                        · {{ story.Feature?.FormattedID }}
+                      }
+                    </small>
+                  </span>
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [disabled]="busyAssociationId() !== null"
+                    [attr.aria-label]="'milestones.unlinkStory' | translate: { id: storyId(story) }"
+                    (click)="requestAssociationChange(story, 'unlink', associationDialog)"
+                  >
+                    {{ 'milestones.unlink' | translate }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+
+          <section class="story-search" aria-labelledby="milestone-story-search-title">
+            <h3 id="milestone-story-search-title">{{ 'milestones.searchStoriesTitle' | translate }}</h3>
+            <search aria-labelledby="milestone-story-search-title">
+              <form (ngSubmit)="searchStories()">
+                <label for="milestone-story-query">{{ 'milestones.searchStoriesLabel' | translate }}</label>
+                <div class="search-controls">
+                  <input
+                    id="milestone-story-query"
+                    name="storySearch"
+                    type="search"
+                    [value]="storyQuery()"
+                    (input)="storyQuery.set($any($event.target).value)"
+                  />
+                  <button mat-stroked-button type="submit" [disabled]="searchingStories()">
+                    {{ (searchingStories() ? 'milestones.searchingStories' : 'milestones.searchStories') | translate }}
+                  </button>
+                </div>
+              </form>
+            </search>
+            @if (searchingStories()) {
+              <p role="status">{{ 'milestones.searchingStories' | translate }}</p>
+            } @else if (storyResults().length) {
+              <ul class="story-list">
+                @for (story of storyResults(); track story._ref ?? story.FormattedID) {
+                  <li>
+                    <span class="milestone-id">{{ story.FormattedID }}</span>
+                    <span class="story-copy">
+                      <strong>{{ story.Name }}</strong>
+                      <small>{{ story.ScheduleState ?? ('milestones.stateUnavailable' | translate) }}</small>
+                    </span>
+                    <button
+                      mat-flat-button
+                      type="button"
+                      [disabled]="busyAssociationId() !== null"
+                      [attr.aria-label]="'milestones.linkStory' | translate: { id: storyId(story) }"
+                      (click)="requestAssociationChange(story, 'link', associationDialog)"
+                    >
+                      {{ 'milestones.link' | translate }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+      </mat-card>
+    </div>
+  }
+</section>
+
+<dialog
+  #associationDialog
+  class="association-dialog"
+  aria-labelledby="milestone-association-confirm-title"
+  (close)="onAssociationDialogClose($event)"
+>
+  <h1 id="milestone-association-confirm-title">{{ 'milestones.confirmAssociationTitle' | translate }}</h1>
+  @if (pendingAssociation(); as pending) {
+    <p>
+      {{
+        (pending.action === 'link' ? 'milestones.confirmLink' : 'milestones.confirmUnlink')
+          | translate: {
+            story: storyId(pending.story),
+            milestone: selectedMilestone()?.FormattedID
+          }
+      }}
+    </p>
+    <p class="association-warning">{{ 'milestones.rallyWriteWarning' | translate }}</p>
+  }
+  <form method="dialog" ngNoForm>
+    <div class="dialog-actions">
+      <button mat-button type="submit" value="cancel" autofocus>
+        {{ 'milestones.keepAssociation' | translate }}
+      </button>
+      <button mat-flat-button type="submit" value="confirm">
+        {{ 'milestones.confirmAssociation' | translate }}
+      </button>
+    </div>
+  </form>
+</dialog>

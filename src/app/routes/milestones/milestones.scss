@@ -1,0 +1,224 @@
+:host {
+  display: block;
+  padding: var(--gutter, 1rem);
+}
+
+.milestones-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 90rem;
+  margin-inline: auto;
+}
+
+.page-heading h1,
+.search-panel h2,
+.results-card h2,
+.stories-card h2 {
+  margin: 0;
+}
+
+.project-card,
+.search-panel form,
+.story-search form,
+.results-card,
+.stories-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.project-card select,
+.search-controls input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 0.25rem;
+}
+
+.search-panel {
+  display: block;
+}
+
+.search-controls {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.results-layout {
+  display: grid;
+  grid-template-columns: minmax(18rem, 0.8fr) minmax(24rem, 1.2fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.results-card h2 span,
+.stories-card header > p:last-child {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.milestone-list,
+.story-list {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.milestone-option,
+.story-list li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.75rem;
+  color: inherit;
+  text-align: start;
+  background: transparent;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.5rem;
+}
+
+.story-search {
+  display: grid;
+  gap: 0.75rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+.story-search h3 {
+  margin: 0;
+}
+
+.story-search .story-list li > button {
+  flex: 0 0 auto;
+}
+
+.milestone-option {
+  cursor: pointer;
+}
+
+.milestone-option:hover,
+.milestone-option.selected {
+  background: var(--mat-sys-surface-container);
+}
+
+.milestone-option.selected {
+  border-color: var(--mat-sys-primary);
+}
+
+.milestone-id {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: var(--mat-sys-primary);
+}
+
+.milestone-copy,
+.story-copy {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.milestone-copy small,
+.story-copy small {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.artifact-count {
+  margin-inline-start: auto;
+}
+
+.stories-card header {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.stories-card header > p {
+  margin: 0;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--mat-sys-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.empty-state {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error-message {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  color: var(--mat-sys-error);
+  border: 1px solid var(--mat-sys-error);
+  border-radius: 0.5rem;
+}
+
+.error-message p {
+  margin: 0;
+}
+
+.association-dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  max-width: none;
+  padding: 1.25rem;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.75rem;
+}
+
+.association-dialog h1 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.association-dialog p {
+  line-height: 1.5;
+}
+
+.association-warning {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.association-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.association-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(0, 0, 0, 0.48);
+}
+
+@media (width <= 48rem) {
+  .results-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .search-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
