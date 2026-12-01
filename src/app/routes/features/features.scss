@@ -247,6 +247,11 @@
   border-radius: 0.4rem;
 }
 
+.board-column.drop-target {
+  outline: 2px dashed var(--mat-sys-primary);
+  outline-offset: -2px;
+}
+
 .board-column h3 {
   display: flex;
   gap: 0.5rem;
@@ -262,12 +267,42 @@
 }
 
 .story-card {
+  position: relative;
   display: grid;
   gap: 0.4rem;
   padding: 0.6rem;
   background: var(--mat-sys-surface);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 0.4rem;
+}
+
+.story-card.dragging {
+  opacity: 0.55;
+}
+
+.story-drag-handle {
+  display: inline-grid;
+  place-items: center;
+  justify-self: end;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  padding: 0.2rem;
+  color: var(--mat-sys-on-surface-variant);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0.25rem;
+}
+
+.story-drag-handle:active {
+  cursor: grabbing;
+}
+
+.story-drag-handle:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
 }
 
 .story-card p {

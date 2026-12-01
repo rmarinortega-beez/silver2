@@ -81,4 +81,26 @@ describe('Features', () => {
     expect(api.updateStory.mock.calls[0][2]).toEqual({ ScheduleState: 'In-Progress' });
     expect(component.groups()[0].stories[0].ScheduleState).toBe('In-Progress');
   });
+
+  it('routes board drag-and-drop through the same explicit state confirmation', async () => {
+    fixture.detectChanges();
+    await component.loadProjects();
+    const dataTransfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      setData: vi.fn(),
+    };
+    const preventDefault = vi.fn();
+
+    component.startStoryDrag({ dataTransfer, preventDefault } as unknown as DragEvent, story);
+    component.dropStory({ preventDefault } as unknown as DragEvent, 'In-Progress');
+
+    expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', '11');
+    expect(component.pendingStateChange()).toEqual({ story, state: 'In-Progress' });
+    expect(api.updateStory).not.toHaveBeenCalled();
+
+    await component.confirmStateChange();
+
+    expect(api.updateStory.mock.calls[0][2]).toEqual({ ScheduleState: 'In-Progress' });
+  });
 });

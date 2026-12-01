@@ -15,6 +15,7 @@ describe('Imports', () => {
     publishImport: ReturnType<typeof vi.fn>;
     updateStoryContent: ReturnType<typeof vi.fn>;
     searchProjectStories: ReturnType<typeof vi.fn>;
+    addMarkdownImport: ReturnType<typeof vi.fn>;
   };
   const markdown = `---
 schemaVersion: 1
@@ -76,6 +77,20 @@ Notes.
         RallyUrl: 'https://rally.example.test/US123',
       }),
       searchProjectStories: vi.fn().mockResolvedValue([]),
+      addMarkdownImport: vi
+        .fn()
+        .mockResolvedValueOnce({
+          id: 'import-2',
+          fileName: 'story-duplicate.md',
+          status: 'PENDING',
+          markdown,
+        })
+        .mockResolvedValueOnce({
+          id: 'import-3',
+          fileName: 'story-second-duplicate.md',
+          status: 'PENDING',
+          markdown,
+        }),
     };
     TestBed.configureTestingModule({
       imports: [Imports],
@@ -140,5 +155,23 @@ Notes.
     expect(component.items()[0].definition.title).toBe('Unsaved title');
     expect(component.items()[0].dirty).toBe(true);
     expect(component.error()).toBe('Backend unavailable');
+  });
+
+  it('keeps same-name Markdown uploads as separate Warren inbox entries', async () => {
+    await component.load();
+    const files = [
+      new File([markdown], 'story.md', { type: 'text/markdown' }),
+      new File([markdown], 'story.md', { type: 'text/markdown' }),
+    ];
+
+    await component.importFiles(files as unknown as FileList);
+
+    expect(api.addMarkdownImport).toHaveBeenCalledTimes(2);
+    expect(api.addMarkdownImport.mock.calls).toEqual([
+      ['story.md', markdown],
+      ['story.md', markdown],
+    ]);
+    expect(component.items().map(item => item.id)).toEqual(['import-3', 'import-2', 'import-1']);
+    expect(component.items()[0].fileName).toBe('story-second-duplicate.md');
   });
 });

@@ -51,6 +51,7 @@ export class Features implements OnInit {
   readonly selectedStory = signal<RallyStory | null>(null);
   readonly pendingStateChange = signal<{ story: RallyStory; state: string } | null>(null);
   readonly savingState = signal(false);
+  readonly draggedStoryId = signal<number | null>(null);
 
   readonly stateOptions = featureStoryStates;
   readonly featureStatusOptions = featureStoryStatuses;
@@ -240,6 +241,37 @@ export class Features implements OnInit {
     this.pendingStateChange.set({ story, state });
     const dialog = this.storyDialog()?.nativeElement;
     if (dialog && !dialog.open) dialog.showModal();
+  }
+
+  startStoryDrag(event: DragEvent, story: RallyStory): void {
+    if (story.ObjectID === undefined || !event.dataTransfer) {
+      event.preventDefault();
+      return;
+    }
+    this.draggedStoryId.set(story.ObjectID);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', String(story.ObjectID));
+  }
+
+  endStoryDrag(): void {
+    this.draggedStoryId.set(null);
+  }
+
+  allowStoryDrop(event: DragEvent): void {
+    if (this.draggedStoryId() === null) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  }
+
+  dropStory(event: DragEvent, state: string): void {
+    event.preventDefault();
+    const storyId = this.draggedStoryId();
+    this.endStoryDrag();
+    if (storyId === null) return;
+    const story = this.groups()
+      .flatMap(group => group.stories)
+      .find(candidate => candidate.ObjectID === storyId);
+    if (story) this.requestStateChange(story, state);
   }
 
   cancelStateChange(): void {

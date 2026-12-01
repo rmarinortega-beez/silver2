@@ -105,7 +105,7 @@ export class Imports implements OnInit {
     if (!files?.length) return;
     await this.runBusy(async () => {
       for (const file of Array.from(files)) {
-        if (!/\.markdown?$/i.test(file.name)) {
+        if (!/\.(?:md|markdown)$/i.test(file.name)) {
           throw new Error(`${file.name}: select a .md or .markdown file.`);
         }
         const markdown = await file.text();

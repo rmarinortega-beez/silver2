@@ -168,11 +168,24 @@
                 @if (boardView()) {
                   <div class="board-columns">
                     @for (state of stateOptions; track state) {
-                      <section class="board-column" [attr.aria-label]="state">
+                      <section
+                        class="board-column"
+                        [class.drop-target]="draggedStoryId() !== null"
+                        [attr.aria-label]="state"
+                        (dragover)="allowStoryDrop($event)"
+                        (drop)="dropStory($event, state)"
+                      >
                         <h3>{{ state }} <span>{{ group.stories.filter(story => (story.ScheduleState ?? 'New') === state).length }}</span></h3>
                         @for (story of group.stories; track story.ObjectID) {
                           @if ((story.ScheduleState ?? 'New') === state) {
-                            <article class="story-card">
+                            <article class="story-card" [class.dragging]="draggedStoryId() === story.ObjectID">
+                              <span
+                                class="story-drag-handle"
+                                draggable="true"
+                                aria-hidden="true"
+                                (dragstart)="startStoryDrag($event, story)"
+                                (dragend)="endStoryDrag()"
+                              >⠿</span>
                               <button mat-button type="button" class="story-title" (click)="openStory(story, storyDetailsDialog)">
                                 <span>{{ story.FormattedID }}</span>
                                 <strong>{{ story.Name }}</strong>
