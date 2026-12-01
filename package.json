@@ -72,7 +72,7 @@
     "lint-staged": "^17.5.0",
     "parse5": "^8.0.0",
     "playwright": "^1.63.0",
-    "playwright-ng-schematics": "^22.1.2",
+    "playwright-ng-schematics": "^22.1.4",
     "prettier": "^3.9.0",
     "stylelint": "^17.15.0",
     "stylelint-config-recess-order": "^7.8.0",
