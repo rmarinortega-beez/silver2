@@ -63,6 +63,8 @@ The Milestones route searches Milestones and User Stories in the selected Warren
 
 ## Architecture and common tasks
 
+Project planning documents originally maintained in Pandora are mirrored under [`docs/pandora/`](docs/pandora/README.md). They preserve dated proposals and parity notes; the repository code and this README describe the current implementation.
+
 - **Pages:** add a page under `src/app/routes/<feature>/`, then register its route as a child of `AdminLayout` in `src/app/app.routes.ts`.
 - **Navigation:** add a typed `Menu` entry in `StartupService.load()` and its `menu.*` translations in every `public/i18n/` file. Navigation remains local and does not require a backend call.
 - **Themes:** `SettingsService` applies the existing Ng-Matero light, dark and system themes. The layout customizer persists settings locally; global theme tokens and Material styles live under `src/styles/`.
