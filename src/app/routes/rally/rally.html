@@ -119,6 +119,20 @@
                         : 'rally.dashboard.cardVisible') | translate
                     }}
                   </button>
+                  <label>
+                    {{ 'rally.dashboard.layout' | translate }}
+                    <select
+                      [value]="cardPreference(featureCardPreferenceKey(group.feature._ref ?? '')).size"
+                      (change)="setCardSize(featureCardPreferenceKey(group.feature._ref ?? ''), $any($event.target).value)"
+                    >
+                      <option value="compact">{{ 'rally.dashboard.layoutCompact' | translate }}</option>
+                      <option value="wide">{{ 'rally.dashboard.layoutWide' | translate }}</option>
+                      <option value="full">{{ 'rally.dashboard.layoutFull' | translate }}</option>
+                    </select>
+                  </label>
+                  <label><input type="checkbox" [checked]="cardPreference(featureCardPreferenceKey(group.feature._ref ?? '')).showFeatureCount" (change)="updateCardPreference(featureCardPreferenceKey(group.feature._ref ?? ''), { showFeatureCount: $any($event.target).checked })" /> {{ 'rally.dashboard.featureCount' | translate }}</label>
+                  <label><input type="checkbox" [checked]="cardPreference(featureCardPreferenceKey(group.feature._ref ?? '')).showStoryCount" (change)="updateCardPreference(featureCardPreferenceKey(group.feature._ref ?? ''), { showStoryCount: $any($event.target).checked })" /> {{ 'rally.dashboard.storyCount' | translate }}</label>
+                  <label><input type="checkbox" [checked]="cardPreference(featureCardPreferenceKey(group.feature._ref ?? '')).showFeatureList" (change)="updateCardPreference(featureCardPreferenceKey(group.feature._ref ?? ''), { showFeatureList: $any($event.target).checked })" /> {{ 'rally.dashboard.featureList' | translate }}</label>
                 </div>
               </li>
             }
@@ -162,12 +176,78 @@
                           : 'rally.dashboard.cardVisible') | translate
                       }}
                     </button>
+                    <label>
+                      {{ 'rally.dashboard.layout' | translate }}
+                      <select
+                        [value]="cardPreference(memberCardPreferenceKey(member.id)).size"
+                        (change)="setCardSize(memberCardPreferenceKey(member.id), $any($event.target).value)"
+                      >
+                        <option value="compact">{{ 'rally.dashboard.layoutCompact' | translate }}</option>
+                        <option value="wide">{{ 'rally.dashboard.layoutWide' | translate }}</option>
+                        <option value="full">{{ 'rally.dashboard.layoutFull' | translate }}</option>
+                      </select>
+                    </label>
+                    <label><input type="checkbox" [checked]="cardPreference(memberCardPreferenceKey(member.id)).showFeatureCount" (change)="updateCardPreference(memberCardPreferenceKey(member.id), { showFeatureCount: $any($event.target).checked })" /> {{ 'rally.dashboard.featureCount' | translate }}</label>
+                    <label><input type="checkbox" [checked]="cardPreference(memberCardPreferenceKey(member.id)).showStoryCount" (change)="updateCardPreference(memberCardPreferenceKey(member.id), { showStoryCount: $any($event.target).checked })" /> {{ 'rally.dashboard.storyCount' | translate }}</label>
+                    <label><input type="checkbox" [checked]="cardPreference(memberCardPreferenceKey(member.id)).showFeatureList" (change)="updateCardPreference(memberCardPreferenceKey(member.id), { showFeatureList: $any($event.target).checked })" /> {{ 'rally.dashboard.featureList' | translate }}</label>
                   </div>
                 </li>
               }
             </ol>
           </section>
         }
+        <section class="member-card-editor" aria-labelledby="rally-assignment-cards-title">
+          <h3 id="rally-assignment-cards-title">{{ 'rally.dashboard.assignmentCardsTitle' | translate }}</h3>
+          <div class="assignment-card-add">
+            <label>
+              {{ 'rally.dashboard.chooseAssignee' | translate }}
+              <select [value]="assignmentAssigneeId()" (change)="assignmentAssigneeId.set($any($event.target).value)">
+                <option value="">{{ 'rally.dashboard.chooseAssignee' | translate }}</option>
+                @for (person of assignmentAssigneeOptions(); track person.id) {
+                  <option [value]="person.id">{{ person.name }}</option>
+                }
+              </select>
+            </label>
+            <button mat-stroked-button type="button" [disabled]="!assignmentAssigneeId()" (click)="addAssignmentCard()">
+              {{ 'rally.dashboard.addAssignmentCard' | translate }}
+            </button>
+          </div>
+          @if (allAssignmentCards().length) {
+            <ol class="dashboard-editor-list">
+              @for (card of allAssignmentCards(); track card.id; let position = $index) {
+                <li class="dashboard-editor-row">
+                  <span class="dashboard-editor-position">{{ position + 1 }}</span>
+                  <strong>{{ card.assigneeName }}</strong>
+                  <div class="dashboard-editor-actions">
+                    <button mat-stroked-button type="button" [disabled]="position === 0" [attr.aria-label]="'rally.dashboard.moveUp' | translate: { name: card.assigneeName }" (click)="moveAssignmentCard(card.id, -1)">↑</button>
+                    <button mat-stroked-button type="button" [disabled]="position === allAssignmentCards().length - 1" [attr.aria-label]="'rally.dashboard.moveDown' | translate: { name: card.assigneeName }" (click)="moveAssignmentCard(card.id, 1)">↓</button>
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      [attr.aria-pressed]="hiddenAssignmentCardIds().includes(card.id)"
+                      [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: card.assigneeName }"
+                      (click)="toggleAssignmentCard(card.id)"
+                    >
+                      {{ (hiddenAssignmentCardIds().includes(card.id) ? 'rally.dashboard.cardHiddenState' : 'rally.dashboard.cardVisible') | translate }}
+                    </button>
+                    <button mat-stroked-button type="button" (click)="removeAssignmentCard(card.id)">{{ 'rally.dashboard.removeAssignmentCard' | translate }}</button>
+                    <label>
+                      {{ 'rally.dashboard.layout' | translate }}
+                      <select [value]="cardPreference(assignmentCardPreferenceKey(card.id)).size" (change)="setCardSize(assignmentCardPreferenceKey(card.id), $any($event.target).value)">
+                        <option value="compact">{{ 'rally.dashboard.layoutCompact' | translate }}</option>
+                        <option value="wide">{{ 'rally.dashboard.layoutWide' | translate }}</option>
+                        <option value="full">{{ 'rally.dashboard.layoutFull' | translate }}</option>
+                      </select>
+                    </label>
+                    <label><input type="checkbox" [checked]="cardPreference(assignmentCardPreferenceKey(card.id)).showFeatureCount" (change)="updateCardPreference(assignmentCardPreferenceKey(card.id), { showFeatureCount: $any($event.target).checked })" /> {{ 'rally.dashboard.featureCount' | translate }}</label>
+                    <label><input type="checkbox" [checked]="cardPreference(assignmentCardPreferenceKey(card.id)).showStoryCount" (change)="updateCardPreference(assignmentCardPreferenceKey(card.id), { showStoryCount: $any($event.target).checked })" /> {{ 'rally.dashboard.storyCount' | translate }}</label>
+                    <label><input type="checkbox" [checked]="cardPreference(assignmentCardPreferenceKey(card.id)).showFeatureList" (change)="updateCardPreference(assignmentCardPreferenceKey(card.id), { showFeatureList: $any($event.target).checked })" /> {{ 'rally.dashboard.featureList' | translate }}</label>
+                  </div>
+                </li>
+              }
+            </ol>
+          }
+        </section>
         <section class="member-card-editor" aria-labelledby="rally-unassigned-card-title">
           <h3 id="rally-unassigned-card-title">{{ 'rally.dashboard.unassignedCardTitle' | translate }}</h3>
           <div class="dashboard-editor-row">
@@ -179,7 +259,7 @@
                 type="button"
                 [attr.aria-pressed]="unassignedCardHidden()"
                 [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: ('rally.dashboard.unassignedCardTitle' | translate) }"
-                (click)="toggleUnassignedCard()"
+                  (click)="toggleUnassignedCard()"
               >
                 {{
                   (unassignedCardHidden()
@@ -187,6 +267,14 @@
                     : 'rally.dashboard.cardVisible') | translate
                 }}
               </button>
+              <label>
+                {{ 'rally.dashboard.layout' | translate }}
+                <select [value]="cardPreference('unassigned').size" (change)="setCardSize('unassigned', $any($event.target).value)">
+                  <option value="compact">{{ 'rally.dashboard.layoutCompact' | translate }}</option>
+                  <option value="wide">{{ 'rally.dashboard.layoutWide' | translate }}</option>
+                  <option value="full">{{ 'rally.dashboard.layoutFull' | translate }}</option>
+                </select>
+              </label>
             </div>
           </div>
         </section>
@@ -201,7 +289,7 @@
                 type="button"
                 [attr.aria-pressed]="overviewCardHidden()"
                 [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: ('rally.dashboard.projectOverviewTitle' | translate) }"
-                (click)="toggleOverviewCard()"
+                  (click)="toggleOverviewCard()"
               >
                 {{
                   (overviewCardHidden()
@@ -209,6 +297,14 @@
                     : 'rally.dashboard.cardVisible') | translate
                 }}
               </button>
+              <label>
+                {{ 'rally.dashboard.layout' | translate }}
+                <select [value]="cardPreference('project-overview').size" (change)="setCardSize('project-overview', $any($event.target).value)">
+                  <option value="compact">{{ 'rally.dashboard.layoutCompact' | translate }}</option>
+                  <option value="wide">{{ 'rally.dashboard.layoutWide' | translate }}</option>
+                  <option value="full">{{ 'rally.dashboard.layoutFull' | translate }}</option>
+                </select>
+              </label>
             </div>
           </div>
         </section>
@@ -223,7 +319,7 @@
                 type="button"
                 [attr.aria-pressed]="stateSummaryCardHidden()"
                 [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: ('rally.dashboard.stateSummaryTitle' | translate) }"
-                (click)="toggleStateSummaryCard()"
+                  (click)="toggleStateSummaryCard()"
               >
                 {{
                   (stateSummaryCardHidden()
@@ -231,6 +327,14 @@
                     : 'rally.dashboard.cardVisible') | translate
                 }}
               </button>
+              <label>
+                {{ 'rally.dashboard.layout' | translate }}
+                <select [value]="cardPreference('state-summary').size" (change)="setCardSize('state-summary', $any($event.target).value)">
+                  <option value="compact">{{ 'rally.dashboard.layoutCompact' | translate }}</option>
+                  <option value="wide">{{ 'rally.dashboard.layoutWide' | translate }}</option>
+                  <option value="full">{{ 'rally.dashboard.layoutFull' | translate }}</option>
+                </select>
+              </label>
             </div>
           </div>
         </section>
@@ -245,7 +349,7 @@
                 type="button"
                 [attr.aria-pressed]="staleCardHidden()"
                 [attr.aria-label]="'rally.dashboard.visibilityLabel' | translate: { name: ('rally.dashboard.staleCardTitle' | translate) }"
-                (click)="toggleStaleCard()"
+                  (click)="toggleStaleCard()"
               >
                 {{
                   (staleCardHidden()
@@ -253,6 +357,14 @@
                     : 'rally.dashboard.cardVisible') | translate
                 }}
               </button>
+              <label>
+                {{ 'rally.dashboard.layout' | translate }}
+                <select [value]="cardPreference('stale-stories').size" (change)="setCardSize('stale-stories', $any($event.target).value)">
+                  <option value="compact">{{ 'rally.dashboard.layoutCompact' | translate }}</option>
+                  <option value="wide">{{ 'rally.dashboard.layoutWide' | translate }}</option>
+                  <option value="full">{{ 'rally.dashboard.layoutFull' | translate }}</option>
+                </select>
+              </label>
             </div>
           </div>
         </section>
@@ -302,7 +414,7 @@
     </search>
 
     @if (!overviewCardHidden()) {
-      <section class="team-workload" aria-labelledby="rally-project-pulse-title">
+      <section class="team-workload dashboard-card-size-{{ cardPreference('project-overview').size }}" aria-labelledby="rally-project-pulse-title">
         <header class="team-workload-heading">
           <div>
             <p class="eyebrow">{{ 'rally.dashboard.projectPulseEyebrow' | translate }}</p>
@@ -344,7 +456,7 @@
     }
 
     @if (!stateSummaryCardHidden()) {
-      <section class="team-workload" aria-labelledby="rally-state-summary-card-title">
+      <section class="team-workload dashboard-card-size-{{ cardPreference('state-summary').size }}" aria-labelledby="rally-state-summary-card-title">
         <article class="team-member-card state-summary-card">
           <header>
             <div>
@@ -367,7 +479,7 @@
     }
 
     @if (!staleCardHidden()) {
-      <section class="team-workload" aria-labelledby="rally-stale-stories-title">
+      <section class="team-workload dashboard-card-size-{{ cardPreference('stale-stories').size }}" aria-labelledby="rally-stale-stories-title">
         <article class="team-member-card stale-stories-card">
           <header>
             <div>
@@ -452,7 +564,7 @@
       </mat-card>
     } @else {
       @if (!unassignedCardHidden() && unassignedGroups().length) {
-        <section class="team-workload" aria-labelledby="unassigned-workload-title">
+        <section class="team-workload dashboard-card-size-{{ cardPreference('unassigned').size }}" aria-labelledby="unassigned-workload-title">
           <header class="team-workload-heading">
             <div>
               <p class="eyebrow">{{ 'rally.dashboard.unassignedEyebrow' | translate }}</p>
@@ -503,7 +615,7 @@
         </section>
       }
       @if (visibleTeamMemberCards().length) {
-        <section class="team-workload" aria-labelledby="team-workload-title">
+        <section class="team-workload dashboard-card-size-full" aria-labelledby="team-workload-title">
           <header class="team-workload-heading">
             <div>
               <p class="eyebrow">{{ 'rally.dashboard.teamWorkloadEyebrow' | translate }}</p>
@@ -512,12 +624,21 @@
           </header>
           <div class="team-member-card-grid">
             @for (member of visibleTeamMemberCards(); track member.id) {
-              <article class="team-member-card">
+              <article
+                class="team-member-card dashboard-card-size-{{ cardPreference(memberCardPreferenceKey(member.id)).size }}"
+              >
                 <header>
-                  <h3>{{ member.name }}</h3>
-                  <span>{{ member.stories.length }} {{ 'rally.storyCount' | translate }}</span>
+                  <div>
+                    <h3>{{ member.name }}</h3>
+                    @if (cardPreference(memberCardPreferenceKey(member.id)).showFeatureCount) {
+                      <small>{{ countUniqueFeatures(member.stories) }} {{ 'rally.dashboard.featureCount' | translate }}</small>
+                    }
+                  </div>
+                  @if (cardPreference(memberCardPreferenceKey(member.id)).showStoryCount) {
+                    <span>{{ member.stories.length }} {{ 'rally.storyCount' | translate }}</span>
+                  }
                 </header>
-                @if (member.stories.length) {
+                @if (member.stories.length && cardPreference(memberCardPreferenceKey(member.id)).showFeatureList) {
                   <ul>
                     @for (entry of member.stories; track entry.story.ObjectID ?? entry.story._ref) {
                       <li>
@@ -536,7 +657,56 @@
                       </li>
                     }
                   </ul>
-                } @else {
+                } @else if (!member.stories.length) {
+                  <p>{{ 'rally.dashboard.noMemberStories' | translate }}</p>
+                }
+              </article>
+            }
+          </div>
+        </section>
+      }
+      @if (visibleAssignmentCards().length) {
+        <section class="team-workload dashboard-card-size-full" aria-labelledby="assignment-workload-title">
+          <header class="team-workload-heading">
+            <div>
+              <p class="eyebrow">{{ 'rally.dashboard.assignmentCardsTitle' | translate }}</p>
+              <h2 id="assignment-workload-title">{{ 'rally.dashboard.assignmentCardsTitle' | translate }}</h2>
+            </div>
+          </header>
+          <div class="team-member-card-grid">
+            @for (card of visibleAssignmentCards(); track card.id) {
+              <article class="team-member-card dashboard-card-size-{{ cardPreference(assignmentCardPreferenceKey(card.id)).size }}">
+                <header>
+                  <div>
+                    <h3>{{ card.assigneeName }}</h3>
+                    @if (cardPreference(assignmentCardPreferenceKey(card.id)).showFeatureCount) {
+                      <small>{{ card.groups.length }} {{ 'rally.dashboard.featureCount' | translate }}</small>
+                    }
+                  </div>
+                  @if (cardPreference(assignmentCardPreferenceKey(card.id)).showStoryCount) {
+                    <span>{{ countStories(card.groups) }} {{ 'rally.storyCount' | translate }}</span>
+                  }
+                </header>
+                @if (card.groups.length && cardPreference(assignmentCardPreferenceKey(card.id)).showFeatureList) {
+                  <ul>
+                    @for (group of card.groups; track group.feature._ref) {
+                      @for (story of group.stories; track story.ObjectID ?? story._ref) {
+                        <li>
+                          <button
+                            type="button"
+                            class="team-member-story"
+                            [attr.aria-label]="'rally.storyDetails.open' | translate: { id: storyId(story) }"
+                            (click)="openStoryDetail(story, storyDetailDialog)"
+                          >
+                            <span class="team-member-story-id">{{ storyId(story) }}</span>
+                            <span class="team-member-story-name">{{ story.Name }}</span>
+                            <span class="team-member-story-meta">{{ group.feature.FormattedID }} · {{ story.ScheduleState ?? 'New' }}</span>
+                          </button>
+                        </li>
+                      }
+                    }
+                  </ul>
+                } @else if (!card.groups.length) {
                   <p>{{ 'rally.dashboard.noMemberStories' | translate }}</p>
                 }
               </article>
@@ -547,22 +717,27 @@
       @if (visibleGroups().length) {
         <div class="feature-groups">
           @for (group of visibleGroups(); track group.feature._ref) {
-            <mat-card appearance="outlined" class="feature-card">
+            <mat-card appearance="outlined" class="feature-card dashboard-card-size-{{ cardPreference(featureCardPreferenceKey(group.feature._ref ?? '')).size }}">
             <header class="feature-heading">
               <div>
                 <p class="eyebrow">{{ group.feature.FormattedID }}</p>
                 <h2>{{ group.feature.Name ?? group.feature._refObjectName }}</h2>
               </div>
-              <span class="story-count">
-                {{ group.stories.length }} {{ 'rally.storyCount' | translate }}
-              </span>
+              <div class="feature-card-counts">
+                @if (cardPreference(featureCardPreferenceKey(group.feature._ref ?? '')).showFeatureCount) {
+                  <span class="story-count">1 {{ 'rally.dashboard.featureCount' | translate }}</span>
+                }
+                @if (cardPreference(featureCardPreferenceKey(group.feature._ref ?? '')).showStoryCount) {
+                  <span class="story-count">{{ group.stories.length }} {{ 'rally.storyCount' | translate }}</span>
+                }
+              </div>
             </header>
 
             @if (group.feature.Description) {
               <p class="feature-description">{{ group.feature.Description }}</p>
             }
 
-            @if (group.stories.length) {
+            @if (group.stories.length && cardPreference(featureCardPreferenceKey(group.feature._ref ?? '')).showFeatureList) {
               <ul class="story-list">
                 @for (story of group.stories; track story.ObjectID ?? story._ref) {
                   <li>
@@ -928,7 +1103,7 @@
             </mat-card>
           }
         </div>
-      } @else if (!visibleTeamMemberCards().length) {
+      } @else if (!visibleTeamMemberCards().length && !visibleAssignmentCards().length) {
         <mat-card appearance="outlined" class="empty-state">
           <p>{{ 'rally.dashboard.allCardsHidden' | translate }}</p>
         </mat-card>

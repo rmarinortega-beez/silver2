@@ -41,6 +41,21 @@ interface TaskEditDraft {
   OwnerId: string;
 }
 
+type DashboardCardSize = 'compact' | 'wide' | 'full';
+
+interface DashboardCardPreferences {
+  size: DashboardCardSize;
+  showFeatureCount: boolean;
+  showStoryCount: boolean;
+  showFeatureList: boolean;
+}
+
+interface AssignmentDashboardCard {
+  id: string;
+  assigneeId: string;
+  assigneeName: string;
+}
+
 @Component({
   selector: 'app-rally',
   imports: [
@@ -80,6 +95,11 @@ export class Rally implements OnInit {
   readonly staleSelectedStates = signal<string[]>([]);
   readonly staleSelectedAssignees = signal<string[]>([]);
   readonly dashboardLayoutStatus = signal('');
+  readonly cardPreferences = signal<Record<string, DashboardCardPreferences>>({});
+  readonly assignmentCards = signal<AssignmentDashboardCard[]>([]);
+  readonly hiddenAssignmentCardIds = signal<string[]>([]);
+  readonly assignmentCardOrder = signal<string[]>([]);
+  readonly assignmentAssigneeId = signal('');
   readonly stateOptions = ['New', 'Defined', 'In-Progress', 'Completed', 'Accepted'];
   readonly deploymentEnvironments: RallyStoryDeployment['environment'][] = ['TST', 'PRE', 'PRO'];
   readonly assigneeOptions = computed(() => {
@@ -202,6 +222,48 @@ export class Rally implements OnInit {
   readonly visibleTeamMemberCards = computed(() => {
     const hidden = new Set(this.hiddenMemberIds());
     return this.allTeamMemberCards().filter(card => !hidden.has(card.id));
+  });
+
+  readonly assignmentAssigneeOptions = computed(() => {
+    const people = new Map<string, { id: string; name: string }>();
+    for (const person of this.selectedTeam()?.people ?? this.roster().people) {
+      if (person.rallyUserId) {
+        people.set(person.rallyUserId, { id: person.rallyUserId, name: person.name });
+      }
+    }
+    for (const { stories } of this.groups()) {
+      for (const story of stories) {
+        const id = this.rallyAssigneeId(story);
+        const name = story.c_Assignee?._refObjectName;
+        if (id && name && !people.has(id)) people.set(id, { id, name });
+      }
+    }
+    return [...people.values()].sort((left, right) => left.name.localeCompare(right.name));
+  });
+
+  readonly allAssignmentCards = computed(() => {
+    const groups = this.matchingGroups();
+    const order = new Map(this.assignmentCardOrder().map((id, index) => [id, index]));
+    return this.assignmentCards()
+      .map(card => ({
+        ...card,
+        groups: groups.flatMap(({ feature, stories }) => {
+          const assignedStories = stories.filter(
+            story => this.rallyAssigneeId(story) === card.assigneeId
+          );
+          return assignedStories.length ? [{ feature, stories: assignedStories }] : [];
+        }),
+      }))
+      .sort(
+        (left, right) =>
+          (order.get(left.id) ?? Number.MAX_SAFE_INTEGER) -
+          (order.get(right.id) ?? Number.MAX_SAFE_INTEGER)
+      );
+  });
+
+  readonly visibleAssignmentCards = computed(() => {
+    const hidden = new Set(this.hiddenAssignmentCardIds());
+    return this.allAssignmentCards().filter(card => !hidden.has(card.id));
   });
 
   readonly unassignedGroups = computed(() => {
@@ -432,6 +494,88 @@ export class Rally implements OnInit {
     );
   }
 
+  cardPreference(key: string): DashboardCardPreferences {
+    return (
+      this.cardPreferences()[key] ?? {
+        size: 'compact',
+        showFeatureCount: true,
+        showStoryCount: true,
+        showFeatureList: true,
+      }
+    );
+  }
+
+  featureCardPreferenceKey(featureRef: string): string {
+    return `feature:${featureRef}`;
+  }
+
+  memberCardPreferenceKey(memberId: string): string {
+    return `member:${memberId}`;
+  }
+
+  assignmentCardPreferenceKey(cardId: string): string {
+    return cardId;
+  }
+
+  setCardSize(key: string, size: string): void {
+    if (size === 'compact' || size === 'wide' || size === 'full') {
+      this.updateCardPreference(key, { size });
+    }
+  }
+
+  updateCardPreference(key: string, patch: Partial<DashboardCardPreferences>): void {
+    this.cardPreferences.update(current => ({
+      ...current,
+      [key]: { ...this.cardPreference(key), ...patch },
+    }));
+    this.persistDashboardLayout('');
+  }
+
+  addAssignmentCard(): void {
+    const assignee = this.assignmentAssigneeOptions().find(
+      person => person.id === this.assignmentAssigneeId()
+    );
+    if (!assignee) return;
+    const card = {
+      id: `assignment:${crypto.randomUUID()}`,
+      assigneeId: assignee.id,
+      assigneeName: assignee.name,
+    };
+    this.assignmentCards.update(cards => [...cards, card]);
+    this.assignmentCardOrder.update(order => [...order, card.id]);
+    this.assignmentAssigneeId.set('');
+    this.persistDashboardLayout('');
+  }
+
+  removeAssignmentCard(cardId: string): void {
+    this.assignmentCards.update(cards => cards.filter(card => card.id !== cardId));
+    this.hiddenAssignmentCardIds.update(ids => ids.filter(id => id !== cardId));
+    this.assignmentCardOrder.update(ids => ids.filter(id => id !== cardId));
+    this.cardPreferences.update(preferences => {
+      const { [cardId]: _removed, ...remaining } = preferences;
+      return remaining;
+    });
+    this.persistDashboardLayout('');
+  }
+
+  toggleAssignmentCard(cardId: string): void {
+    const hidden = this.hiddenAssignmentCardIds();
+    this.hiddenAssignmentCardIds.set(
+      hidden.includes(cardId) ? hidden.filter(id => id !== cardId) : [...hidden, cardId]
+    );
+    this.persistDashboardLayout('');
+  }
+
+  moveAssignmentCard(cardId: string, offset: -1 | 1): void {
+    const current = this.allAssignmentCards().map(card => card.id);
+    const index = current.indexOf(cardId);
+    const targetIndex = index + offset;
+    if (index < 0 || targetIndex < 0 || targetIndex >= current.length) return;
+    [current[index], current[targetIndex]] = [current[targetIndex], current[index]];
+    this.assignmentCardOrder.set(current);
+    this.persistDashboardLayout('');
+  }
+
   toggleUnassignedCard(): void {
     this.unassignedCardHidden.update(hidden => !hidden);
     this.persistDashboardLayout(
@@ -627,6 +771,14 @@ export class Rally implements OnInit {
     return [story.Feature?.FormattedID, story.Feature?._refObjectName]
       .filter((value): value is string => Boolean(value))
       .join(' ');
+  }
+
+  countUniqueFeatures(entries: { feature: RallyFeatureGroup['feature'] }[]): number {
+    return new Set(entries.map(entry => entry.feature._ref ?? entry.feature.FormattedID)).size;
+  }
+
+  countStories(groups: RallyFeatureGroup[]): number {
+    return groups.reduce((count, group) => count + group.stories.length, 0);
   }
 
   private assigneeFilterLabel(story: RallyStory): string {
@@ -976,6 +1128,22 @@ export class Rally implements OnInit {
       ...new Set([...validMemberOrder, ...memberIds.filter(id => !validMemberOrder.includes(id))]),
     ]);
     this.hiddenMemberIds.set((saved.hiddenMembers ?? []).filter(id => memberIds.includes(id)));
+    const savedAssignments = saved.assignmentCards ?? [];
+    this.assignmentCards.set(savedAssignments);
+    const validAssignmentIds = savedAssignments.map(card => card.id);
+    const validAssignmentOrder = (saved.assignmentOrder ?? []).filter(id =>
+      validAssignmentIds.includes(id)
+    );
+    this.assignmentCardOrder.set([
+      ...new Set([
+        ...validAssignmentOrder,
+        ...validAssignmentIds.filter(id => !validAssignmentOrder.includes(id)),
+      ]),
+    ]);
+    this.hiddenAssignmentCardIds.set(
+      (saved.hiddenAssignments ?? []).filter(id => validAssignmentIds.includes(id))
+    );
+    this.cardPreferences.set(saved.cardPreferences ?? {});
     this.unassignedCardHidden.set(saved.unassignedHidden ?? false);
     this.overviewCardHidden.set(saved.overviewHidden ?? true);
     this.stateSummaryCardHidden.set(saved.stateSummaryHidden ?? true);
@@ -993,6 +1161,10 @@ export class Rally implements OnInit {
       hidden: this.hiddenFeatureRefs(),
       memberOrder: this.allTeamMemberCards().map(card => card.id),
       hiddenMembers: this.hiddenMemberIds(),
+      assignmentCards: this.assignmentCards(),
+      assignmentOrder: this.allAssignmentCards().map(card => card.id),
+      hiddenAssignments: this.hiddenAssignmentCardIds(),
+      cardPreferences: this.cardPreferences(),
       unassignedHidden: this.unassignedCardHidden(),
       overviewHidden: this.overviewCardHidden(),
       stateSummaryHidden: this.stateSummaryCardHidden(),
@@ -1017,6 +1189,10 @@ export class Rally implements OnInit {
     hidden: string[];
     memberOrder?: string[];
     hiddenMembers?: string[];
+    assignmentCards?: AssignmentDashboardCard[];
+    assignmentOrder?: string[];
+    hiddenAssignments?: string[];
+    cardPreferences?: Record<string, DashboardCardPreferences>;
     unassignedHidden?: boolean;
     overviewHidden?: boolean;
     stateSummaryHidden?: boolean;
@@ -1029,11 +1205,38 @@ export class Rally implements OnInit {
     const isStringArray = (candidate: unknown): candidate is string[] =>
       Array.isArray(candidate) &&
       candidate.every((item): item is string => typeof item === 'string');
+    const isAssignmentCard = (candidate: unknown): candidate is AssignmentDashboardCard =>
+      !!candidate &&
+      typeof candidate === 'object' &&
+      typeof (candidate as AssignmentDashboardCard).id === 'string' &&
+      typeof (candidate as AssignmentDashboardCard).assigneeId === 'string' &&
+      typeof (candidate as AssignmentDashboardCard).assigneeName === 'string';
+    const isCardPreferences = (
+      candidate: unknown
+    ): candidate is Record<string, DashboardCardPreferences> =>
+      !!candidate &&
+      typeof candidate === 'object' &&
+      Object.values(candidate).every(value => {
+        if (!value || typeof value !== 'object') return false;
+        const preferences = value as DashboardCardPreferences;
+        return (
+          ['compact', 'wide', 'full'].includes(preferences.size) &&
+          typeof preferences.showFeatureCount === 'boolean' &&
+          typeof preferences.showStoryCount === 'boolean' &&
+          typeof preferences.showFeatureList === 'boolean'
+        );
+      });
     return (
       isStringArray(layout['order']) &&
       isStringArray(layout['hidden']) &&
       (layout['memberOrder'] === undefined || isStringArray(layout['memberOrder'])) &&
       (layout['hiddenMembers'] === undefined || isStringArray(layout['hiddenMembers'])) &&
+      (layout['assignmentCards'] === undefined ||
+        (Array.isArray(layout['assignmentCards']) &&
+          layout['assignmentCards'].every(isAssignmentCard))) &&
+      (layout['assignmentOrder'] === undefined || isStringArray(layout['assignmentOrder'])) &&
+      (layout['hiddenAssignments'] === undefined || isStringArray(layout['hiddenAssignments'])) &&
+      (layout['cardPreferences'] === undefined || isCardPreferences(layout['cardPreferences'])) &&
       (layout['unassignedHidden'] === undefined ||
         typeof layout['unassignedHidden'] === 'boolean') &&
       (layout['overviewHidden'] === undefined || typeof layout['overviewHidden'] === 'boolean') &&

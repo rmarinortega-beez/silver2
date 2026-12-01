@@ -5,9 +5,26 @@
 
 .rally-page {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   max-width: 90rem;
   margin-inline: auto;
+}
+
+.rally-page > * {
+  grid-column: 1 / -1;
+}
+
+.rally-page > .dashboard-card-size-compact {
+  grid-column: span 1;
+}
+
+.rally-page > .dashboard-card-size-wide {
+  grid-column: span 2;
+}
+
+.rally-page > .dashboard-card-size-full {
+  grid-column: 1 / -1;
 }
 
 .page-heading,
@@ -124,6 +141,20 @@
   gap: 0.75rem;
 }
 
+.dashboard-card-size-compact {
+  grid-column: span 1;
+}
+
+.dashboard-card-size-wide,
+.dashboard-card-size-wide.feature-card {
+  grid-column: span 2;
+}
+
+.dashboard-card-size-full,
+.dashboard-card-size-full.feature-card {
+  grid-column: 1 / -1;
+}
+
 .team-member-card {
   display: grid;
   gap: 0.75rem;
@@ -141,6 +172,54 @@
   gap: 0.75rem;
   align-items: baseline;
   justify-content: space-between;
+}
+
+.team-member-card > header > div {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.team-member-card > header small {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.feature-card-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.assignment-card-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.assignment-card-add label,
+.dashboard-editor-actions label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.assignment-card-add select,
+.dashboard-editor-actions select {
+  min-width: 10rem;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 0.35rem;
+}
+
+.dashboard-editor-actions > label:has(input[type='checkbox']) {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  white-space: nowrap;
 }
 
 .team-member-card h3 {
@@ -380,6 +459,7 @@
 
 .feature-groups {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
   gap: 1rem;
 }
 
@@ -887,6 +967,16 @@
 }
 
 @media (width <= 760px) {
+  .rally-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rally-page > .dashboard-card-size-compact,
+  .rally-page > .dashboard-card-size-wide,
+  .rally-page > .dashboard-card-size-full {
+    grid-column: 1 / -1;
+  }
+
   .page-heading {
     flex-direction: column;
     align-items: flex-start;
@@ -898,6 +988,11 @@
 
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-card-size-wide,
+  .dashboard-card-size-wide.feature-card {
+    grid-column: 1 / -1;
   }
 
   .project-card,

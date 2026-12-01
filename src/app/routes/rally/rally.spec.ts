@@ -311,6 +311,10 @@ describe('Rally', () => {
       hidden: string[];
       memberOrder: string[];
       hiddenMembers: string[];
+      assignmentCards: unknown[];
+      assignmentOrder: string[];
+      hiddenAssignments: string[];
+      cardPreferences: Record<string, unknown>;
       unassignedHidden: boolean;
       overviewHidden: boolean;
       stateSummaryHidden: boolean;
@@ -323,6 +327,10 @@ describe('Rally', () => {
       hidden: [],
       memberOrder: ['123', '456'],
       hiddenMembers: [],
+      assignmentCards: [],
+      assignmentOrder: [],
+      hiddenAssignments: [],
+      cardPreferences: {},
       unassignedHidden: false,
       overviewHidden: true,
       stateSummaryHidden: true,
@@ -397,6 +405,10 @@ describe('Rally', () => {
       hidden: string[];
       memberOrder: string[];
       hiddenMembers: string[];
+      assignmentCards: unknown[];
+      assignmentOrder: string[];
+      hiddenAssignments: string[];
+      cardPreferences: Record<string, unknown>;
       unassignedHidden: boolean;
       overviewHidden: boolean;
       stateSummaryHidden: boolean;
@@ -409,6 +421,10 @@ describe('Rally', () => {
       hidden: [],
       memberOrder: ['456', '123'],
       hiddenMembers: ['123'],
+      assignmentCards: [],
+      assignmentOrder: [],
+      hiddenAssignments: [],
+      cardPreferences: {},
       unassignedHidden: false,
       overviewHidden: true,
       stateSummaryHidden: true,
@@ -416,6 +432,70 @@ describe('Rally', () => {
       staleStates: [],
       staleAssignees: [],
     });
+  });
+
+  it('creates configurable assignment cards and persists their layout per project', async () => {
+    fixture.detectChanges();
+    await component.load();
+
+    expect(component.assignmentAssigneeOptions()).toEqual([
+      { id: '123', name: 'Alex' },
+      { id: '999', name: 'External contributor' },
+      { id: '456', name: 'Morgan' },
+    ]);
+    component.assignmentAssigneeId.set('999');
+    component.addAssignmentCard();
+    const [card] = component.allAssignmentCards();
+    expect(card.assigneeName).toBe('External contributor');
+    expect(component.countStories(card.groups)).toBe(1);
+    expect(component.countUniqueFeatures(card.groups)).toBe(1);
+
+    component.setCardSize(component.assignmentCardPreferenceKey(card.id), 'wide');
+    component.updateCardPreference(component.assignmentCardPreferenceKey(card.id), {
+      showStoryCount: false,
+    });
+    component.toggleAssignmentCard(card.id);
+
+    const saved = JSON.parse(
+      localStorage.getItem('silver2.rally-card-layout:project-1') ?? '{}'
+    ) as {
+      assignmentCards: { id: string; assigneeId: string; assigneeName: string }[];
+      assignmentOrder: string[];
+      hiddenAssignments: string[];
+      cardPreferences: Record<
+        string,
+        {
+          size: 'compact' | 'wide' | 'full';
+          showFeatureCount: boolean;
+          showStoryCount: boolean;
+          showFeatureList: boolean;
+        }
+      >;
+    };
+    expect(saved.assignmentCards).toEqual([
+      { id: card.id, assigneeId: '999', assigneeName: 'External contributor' },
+    ]);
+    expect(saved.assignmentOrder).toEqual([card.id]);
+    expect(saved.hiddenAssignments).toEqual([card.id]);
+    expect(saved.cardPreferences[card.id]).toEqual({
+      size: 'wide',
+      showFeatureCount: true,
+      showStoryCount: false,
+      showFeatureList: true,
+    });
+
+    await component.load();
+    expect(component.allAssignmentCards().map(item => item.id)).toEqual([card.id]);
+    expect(component.hiddenAssignmentCardIds()).toEqual([card.id]);
+    expect(component.cardPreference(card.id)).toEqual(saved.cardPreferences[card.id]);
+
+    component.removeAssignmentCard(card.id);
+    expect(component.allAssignmentCards()).toEqual([]);
+    expect(
+      JSON.parse(localStorage.getItem('silver2.rally-card-layout:project-1') ?? '{}')
+        .assignmentCards
+    ).toEqual([]);
+    expect(component.cardPreferences()[card.id]).toBeUndefined();
   });
 
   it('groups unassigned Stories and empty Features using Warren semantics and active filters', async () => {
