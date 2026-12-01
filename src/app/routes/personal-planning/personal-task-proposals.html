@@ -1,0 +1,130 @@
+<mat-card class="proposal-card" appearance="outlined">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">{{ 'personalPlanning.proposals.eyebrow' | translate }}</p>
+      <h2>{{ 'personalPlanning.proposals.title' | translate }}</h2>
+      <p>{{ 'personalPlanning.proposals.description' | translate }}</p>
+    </div>
+    <button mat-stroked-button type="button" [disabled]="loading()" (click)="refresh()">
+      {{ (loading() ? 'personalPlanning.refreshing' : 'personalPlanning.refresh') | translate }}
+    </button>
+  </div>
+
+  <p class="proposal-gate">{{ 'personalPlanning.proposals.gate' | translate }}</p>
+
+  @if (error()) {
+    <div class="message error-message" role="alert">
+      <span>{{ error() }}</span>
+      <button mat-button type="button" (click)="refresh()">
+        {{ 'personalPlanning.retry' | translate }}
+      </button>
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="empty-state" role="status">{{ 'personalPlanning.proposals.loading' | translate }}</p>
+  } @else if (!proposals().length) {
+    <p class="empty-state">{{ 'personalPlanning.proposals.empty' | translate }}</p>
+  } @else {
+    <ul class="proposal-list">
+      @for (proposal of proposals(); track proposal.id) {
+        <li>
+          <article class="proposal-row">
+            <div class="proposal-copy">
+              <span class="proposal-type">
+                {{ (proposal.action === 'CREATE'
+                  ? 'personalPlanning.proposals.create'
+                  : 'personalPlanning.proposals.update') | translate }}
+              </span>
+              <h3>{{ proposal.input.title }}</h3>
+              @if (proposal.action === 'UPDATE' && proposal.before) {
+                <p class="proposal-target">
+                  {{ 'personalPlanning.proposals.target' | translate: { title: proposal.before.title } }}
+                </p>
+                <div class="proposal-before">
+                  <strong>{{ 'personalPlanning.proposals.current' | translate }}</strong>
+                  <span>{{ proposal.before.state }} · {{ priorityLabel(proposal.before.priority) }}</span>
+                  @if (proposal.before.plannedAt) {
+                    <span>{{ 'personalPlanning.tasks.planned' | translate }} · {{ proposal.before.plannedAt }}</span>
+                  }
+                  @if (proposal.before.dueAt) {
+                    <span>{{ 'personalPlanning.tasks.due' | translate }} · {{ proposal.before.dueAt }}</span>
+                  }
+                </div>
+              }
+              @if (proposal.input.description) {
+                <p class="proposal-description">{{ proposal.input.description }}</p>
+              }
+              <div class="proposal-meta">
+                <span>{{ 'personalPlanning.tasks.status' | translate }} · {{ proposal.input.state }}</span>
+                <span>{{ 'personalPlanning.tasks.priorityLabel' | translate }} · {{ priorityLabel(proposal.input.priority) }}</span>
+                @if (proposal.input.plannedAt) {
+                  <span>{{ 'personalPlanning.tasks.planned' | translate }} · {{ proposal.input.plannedAt }}</span>
+                }
+                @if (proposal.input.plannedEndAt) {
+                  <span>{{ 'personalPlanning.tasks.plannedEnd' | translate }} · {{ proposal.input.plannedEndAt }}</span>
+                }
+                @if (proposal.input.dueAt) {
+                  <span>{{ 'personalPlanning.tasks.due' | translate }} · {{ proposal.input.dueAt }}</span>
+                }
+                @if (proposal.input.estimatedHours !== null) {
+                  <span>{{ 'personalPlanning.tasks.estimate' | translate }} · {{ proposal.input.estimatedHours }}h</span>
+                }
+              </div>
+              <small>{{ 'personalPlanning.proposals.submitted' | translate: { time: formatDate(proposal.createdAt) } }}</small>
+            </div>
+            <div class="proposal-actions">
+              <button
+                mat-button
+                type="button"
+                [disabled]="busy()"
+                (click)="requestDecision(proposal, 'reject', decisionDialog)"
+              >{{ 'personalPlanning.proposals.reject' | translate }}</button>
+              <button
+                mat-flat-button
+                type="button"
+                [disabled]="busy()"
+                (click)="requestDecision(proposal, 'approve', decisionDialog)"
+              >{{ 'personalPlanning.proposals.approve' | translate }}</button>
+            </div>
+          </article>
+        </li>
+      }
+    </ul>
+  }
+</mat-card>
+
+<dialog
+  #decisionDialog
+  class="decision-dialog"
+  aria-labelledby="proposal-decision-title"
+  (close)="onDecisionDialogClose($event)"
+>
+  <h2 id="proposal-decision-title">
+    {{ (pendingDecision() === 'approve'
+      ? 'personalPlanning.proposals.confirmApproveTitle'
+      : 'personalPlanning.proposals.confirmRejectTitle') | translate }}
+  </h2>
+  @if (pendingProposal(); as proposal) {
+    <p class="decision-summary">
+      <strong>{{ proposal.input.title }}</strong>
+    </p>
+    <p>
+      {{ (pendingDecision() === 'approve'
+        ? 'personalPlanning.proposals.confirmApprove'
+        : 'personalPlanning.proposals.confirmReject') | translate }}
+    </p>
+  }
+  <form method="dialog" ngNoForm>
+    <div class="proposal-actions">
+      <button mat-button type="submit" value="cancel" autofocus>
+        {{ 'personalPlanning.cancel' | translate }}
+      </button>
+      <button mat-flat-button type="submit" value="confirm">
+        {{ (pendingDecision() === 'approve'
+          ? 'personalPlanning.proposals.approve'
+          : 'personalPlanning.proposals.reject') | translate }}
+      </button>
+    </div>
+  </form>
+</dialog>

@@ -1,0 +1,310 @@
+:host {
+  display: block;
+  padding: var(--gutter, 1rem);
+}
+
+.reminders-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 80rem;
+  margin-inline: auto;
+}
+
+.page-heading,
+.section-heading,
+.reminder-title-row,
+.page-actions,
+.form-actions,
+.row-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.page-heading,
+.section-heading {
+  align-items: flex-start;
+}
+
+.page-heading h1,
+.section-heading h2,
+.reminder-title-row h3 {
+  margin: 0;
+}
+
+.page-heading p,
+.section-heading p,
+.reminder-copy p {
+  margin-block: 0.35rem 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--mat-sys-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.page-actions {
+  flex: none;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.summary-grid mat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem;
+}
+
+.summary-grid span {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.summary-grid strong {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.editor-card,
+.reminder-list-card {
+  padding: 1.25rem;
+}
+
+.editor-card form {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 1rem;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+.option-group {
+  min-width: 0;
+  padding: 0.75rem;
+  margin: 0;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.5rem;
+}
+
+.option-group legend {
+  padding-inline: 0.25rem;
+  font-weight: 600;
+}
+
+.field-hint {
+  margin-block: 0 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.weekday-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem 0.5rem;
+}
+
+.dialog-button-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(10rem, 1fr) minmax(8rem, 0.65fr) auto;
+  gap: 0.75rem;
+  align-items: start;
+  margin-block: 0.75rem;
+}
+
+.form-actions {
+  justify-content: flex-end;
+  margin-block-start: 0.25rem;
+}
+
+.message {
+  padding: 0.75rem 1rem;
+  margin: 0;
+  border-radius: 0.5rem;
+}
+
+.error-message {
+  color: var(--mat-sys-error);
+  background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
+}
+
+.stale-message {
+  background: color-mix(in srgb, var(--mat-sys-tertiary) 12%, transparent);
+}
+
+.success-message {
+  background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+}
+
+.filter-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-block: 0.75rem;
+}
+
+.filter-list button[aria-pressed='true'] {
+  color: var(--mat-sys-primary);
+  background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+}
+
+.filter-list span {
+  margin-inline-start: 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+  padding: 1.5rem 0.5rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.empty-state strong {
+  color: var(--mat-sys-on-surface);
+}
+
+.reminder-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.reminder-row {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 1rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.5rem;
+}
+
+.reminder-copy {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.reminder-title-row {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.reminder-title-row h3 {
+  overflow-wrap: anywhere;
+}
+
+.reminder-copy small {
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-variant);
+  border-radius: 1rem;
+}
+
+.status-error {
+  color: var(--mat-sys-error);
+  background: color-mix(in srgb, var(--mat-sys-error) 12%, transparent);
+}
+
+.status-scheduled {
+  color: var(--mat-sys-primary);
+  background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+}
+
+.last-error {
+  color: var(--mat-sys-error) !important;
+}
+
+.row-actions {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.footnote {
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+@media (width <= 800px) {
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dialog-button-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .reminder-row {
+    flex-direction: column;
+  }
+
+  .row-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (width <= 599px) {
+  :host {
+    padding: 0.75rem;
+  }
+
+  .page-heading {
+    flex-direction: column;
+  }
+
+  .page-actions {
+    width: 100%;
+  }
+
+  .page-actions button {
+    flex: 1;
+    min-height: 48px;
+  }
+
+  .form-grid,
+  .dialog-button-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .weekday-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .editor-card,
+  .reminder-list-card {
+    padding: 1rem;
+  }
+}

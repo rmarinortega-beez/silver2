@@ -6,6 +6,7 @@ import screenfull from 'screenfull';
 
 import { Branding } from '../widgets/branding';
 import { TranslateButton } from '../widgets/translate-button';
+import { GlobalNotificationCenter } from './global-notification-center';
 
 @Component({
   selector: 'app-header',
@@ -15,7 +16,14 @@ import { TranslateButton } from '../widgets/translate-button';
     class: 'matero-header',
   },
   encapsulation: ViewEncapsulation.None,
-  imports: [MatToolbarModule, MatButtonModule, MatIconModule, Branding, TranslateButton],
+  imports: [
+    MatToolbarModule,
+    MatButtonModule,
+    MatIconModule,
+    Branding,
+    TranslateButton,
+    GlobalNotificationCenter,
+  ],
 })
 export class Header {
   readonly showToggle = input(true);

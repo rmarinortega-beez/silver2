@@ -1,0 +1,454 @@
+<section class="reminders-page" aria-labelledby="reminders-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">{{ 'reminders.eyebrow' | translate }}</p>
+      <h1 id="reminders-title">{{ 'reminders.title' | translate }}</h1>
+      <p>{{ 'reminders.description' | translate }}</p>
+    </div>
+    <div class="page-actions">
+      <button mat-stroked-button type="button" [disabled]="loading()" (click)="refresh()">
+        {{ (loading() ? 'reminders.refreshing' : 'reminders.refresh') | translate }}
+      </button>
+      <button mat-flat-button color="primary" type="button" (click)="newReminder()">
+        {{ 'reminders.new' | translate }}
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="message error-message" role="alert">{{ error() }}</p>
+  } @else if (unavailable() && reminders().length > 0) {
+    <p class="message stale-message" role="status">{{ 'reminders.stale' | translate }}</p>
+  }
+  @if (notice()) {
+    <p class="message success-message" role="status">{{ notice() }}</p>
+  }
+
+  <section class="summary-grid" [attr.aria-label]="'reminders.counts.label' | translate">
+    <mat-card appearance="outlined">
+      <span>{{ 'reminders.counts.active' | translate }}</span>
+      <strong>{{ activeCount() }}</strong>
+    </mat-card>
+    <mat-card appearance="outlined">
+      <span>{{ 'reminders.counts.recurring' | translate }}</span>
+      <strong>{{ recurringCount() }}</strong>
+    </mat-card>
+    <mat-card appearance="outlined">
+      <span>{{ 'reminders.counts.attention' | translate }}</span>
+      <strong>{{ attentionCount() }}</strong>
+    </mat-card>
+    <mat-card appearance="outlined">
+      <span>{{ 'reminders.counts.history' | translate }}</span>
+      <strong>{{ historyCount() }}</strong>
+    </mat-card>
+  </section>
+
+  @if (editorOpen()) {
+    <mat-card class="editor-card" appearance="outlined">
+      <div class="section-heading">
+        <div>
+          <h2 id="reminder-editor-heading">
+            {{ (editingId ? 'reminders.editTitle' : 'reminders.createTitle') | translate }}
+          </h2>
+          <p>{{ 'reminders.editorDescription' | translate }}</p>
+        </div>
+        <button
+          mat-button
+          type="button"
+          (click)="closeEditor()"
+          [attr.aria-label]="'reminders.closeEditor' | translate"
+        >
+          {{ 'reminders.close' | translate }}
+        </button>
+      </div>
+
+      <form
+        action=""
+        aria-labelledby="reminder-editor-heading"
+        method="post"
+        (ngSubmit)="save($event)"
+      >
+        <div class="form-grid">
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>{{ 'reminders.fields.title' | translate }}</mat-label>
+            <input
+              matInput
+              id="reminder-title"
+              name="title"
+              required
+              maxlength="200"
+              [ngModel]="draft().title"
+              (ngModelChange)="patchDraft({ title: $event })"
+            >
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>{{ 'reminders.fields.message' | translate }}</mat-label>
+            <textarea
+              matInput
+              id="reminder-message"
+              name="message"
+              maxlength="10000"
+              rows="3"
+              [ngModel]="draft().message"
+              (ngModelChange)="patchDraft({ message: $event })"
+            ></textarea>
+            <mat-hint>{{ 'reminders.fields.messageHint' | translate }}</mat-hint>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'reminders.fields.delivery' | translate }}</mat-label>
+            <mat-select
+              id="reminder-delivery"
+              name="deliveryMode"
+              [ngModel]="draft().deliveryMode"
+              (ngModelChange)="patchDraft({ deliveryMode: $event })"
+            >
+              <mat-option value="NOTIFICATION">{{ 'reminders.delivery.notification' | translate }}</mat-option>
+              <mat-option value="DIALOG">{{ 'reminders.delivery.dialog' | translate }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'reminders.fields.repeat' | translate }}</mat-label>
+            <mat-select
+              id="reminder-repeat"
+              name="recurrenceType"
+              [ngModel]="draft().recurrenceType"
+              (ngModelChange)="patchDraft({ recurrenceType: $event })"
+            >
+              <mat-option value="ONCE">{{ 'reminders.recurrence.once' | translate }}</mat-option>
+              <mat-option value="DAILY">{{ 'reminders.recurrence.daily' | translate }}</mat-option>
+              <mat-option value="WEEKLY">{{ 'reminders.recurrence.weekly' | translate }}</mat-option>
+              <mat-option value="MONTHLY">{{ 'reminders.recurrence.monthly' | translate }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          @if (draft().recurrenceType === 'ONCE') {
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'reminders.fields.dateTime' | translate }}</mat-label>
+              <input
+                matInput
+                id="reminder-date-time"
+                name="scheduledLocalAt"
+                type="datetime-local"
+                required
+                [ngModel]="draft().scheduledLocalAt"
+                (ngModelChange)="patchDraft({ scheduledLocalAt: $event })"
+              >
+            </mat-form-field>
+          } @else {
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'reminders.fields.time' | translate }}</mat-label>
+              <input
+                matInput
+                id="reminder-local-time"
+                name="localTime"
+                type="time"
+                required
+                [ngModel]="draft().localTime"
+                (ngModelChange)="patchDraft({ localTime: $event })"
+              >
+            </mat-form-field>
+          }
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>{{ 'reminders.fields.timezone' | translate }}</mat-label>
+            <input
+              matInput
+              id="reminder-timezone"
+              name="timezone"
+              required
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="reminder-timezone-help"
+              [ngModel]="draft().timezone"
+              (ngModelChange)="patchDraft({ timezone: $event })"
+            >
+            <mat-hint id="reminder-timezone-help">
+              {{ 'reminders.fields.timezoneHint' | translate }}
+            </mat-hint>
+          </mat-form-field>
+        </div>
+
+        @if (draft().recurrenceType === 'WEEKLY') {
+          <fieldset class="option-group">
+            <legend>{{ 'reminders.fields.weekdays' | translate }}</legend>
+            <div class="weekday-grid">
+              @for (day of weekdays; track day) {
+                <mat-checkbox
+                  [checked]="draft().daysOfWeek.includes(day)"
+                  (change)="toggleWeekday(day, $event.checked)"
+                >
+                  {{ ('reminders.weekdays.' + day) | translate }}
+                </mat-checkbox>
+              }
+            </div>
+          </fieldset>
+        }
+
+        @if (draft().recurrenceType === 'MONTHLY') {
+          <div class="form-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'reminders.fields.monthlyPattern' | translate }}</mat-label>
+              <mat-select
+                id="reminder-monthly-pattern"
+                name="monthlyPattern"
+                [ngModel]="draft().monthlyPattern"
+                (ngModelChange)="patchDraft({ monthlyPattern: $event })"
+              >
+                <mat-option value="DAY_OF_MONTH">{{ 'reminders.monthly.dayOfMonth' | translate }}</mat-option>
+                <mat-option value="ORDINAL_WEEKDAY">{{ 'reminders.monthly.ordinalWeekday' | translate }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            @if (draft().monthlyPattern === 'DAY_OF_MONTH') {
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'reminders.fields.dayOfMonth' | translate }}</mat-label>
+                <input
+                  matInput
+                  id="reminder-day-of-month"
+                  name="dayOfMonth"
+                  type="number"
+                  min="1"
+                  max="31"
+                  required
+                  [ngModel]="draft().dayOfMonth"
+                  (ngModelChange)="patchDraft({ dayOfMonth: $event })"
+                >
+                <mat-hint>{{ 'reminders.fields.dayOfMonthHint' | translate }}</mat-hint>
+              </mat-form-field>
+            } @else {
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'reminders.fields.ordinal' | translate }}</mat-label>
+                <mat-select
+                  id="reminder-ordinal"
+                  name="ordinal"
+                  [ngModel]="draft().ordinal"
+                  (ngModelChange)="patchDraft({ ordinal: $event })"
+                >
+                  <mat-option [value]="1">{{ 'reminders.ordinal.1' | translate }}</mat-option>
+                  <mat-option [value]="2">{{ 'reminders.ordinal.2' | translate }}</mat-option>
+                  <mat-option [value]="3">{{ 'reminders.ordinal.3' | translate }}</mat-option>
+                  <mat-option [value]="4">{{ 'reminders.ordinal.4' | translate }}</mat-option>
+                  <mat-option [value]="-1">{{ 'reminders.ordinal.last' | translate }}</mat-option>
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'reminders.fields.weekday' | translate }}</mat-label>
+                <mat-select
+                  id="reminder-ordinal-weekday"
+                  name="weekday"
+                  [ngModel]="draft().weekday"
+                  (ngModelChange)="patchDraft({ weekday: $event })"
+                >
+                  @for (day of weekdays; track day) {
+                    <mat-option [value]="day">{{ ('reminders.weekdays.' + day) | translate }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+          </div>
+        }
+
+        @if (draft().deliveryMode === 'DIALOG') {
+          <fieldset class="option-group">
+            <legend>{{ 'reminders.fields.dialogButtons' | translate }}</legend>
+            <p class="field-hint">{{ 'reminders.fields.dialogButtonsHint' | translate }}</p>
+            @for (button of draft().buttons; track $index; let index = $index) {
+              <div class="dialog-button-row">
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'reminders.fields.buttonLabel' | translate }} {{ index + 1 }}</mat-label>
+                  <input
+                    matInput
+                    [id]="'reminder-button-label-' + index"
+                    [name]="'buttonLabel-' + index"
+                    required
+                    maxlength="40"
+                    [ngModel]="button.label"
+                    (ngModelChange)="patchButton(index, { label: $event })"
+                  >
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'reminders.fields.buttonAction' | translate }}</mat-label>
+                  <mat-select
+                    [id]="'reminder-button-action-' + index"
+                    [name]="'buttonAction-' + index"
+                    [ngModel]="button.action"
+                    (ngModelChange)="setButtonAction(index, $event)"
+                  >
+                    <mat-option value="ACKNOWLEDGE">{{ 'reminders.actions.ACKNOWLEDGE' | translate }}</mat-option>
+                    <mat-option value="SNOOZE">{{ 'reminders.actions.SNOOZE' | translate }}</mat-option>
+                    <mat-option value="CANCEL_REMINDER">{{ 'reminders.actions.CANCEL_REMINDER' | translate }}</mat-option>
+                    <mat-option value="OPEN_URL">{{ 'reminders.actions.OPEN_URL' | translate }}</mat-option>
+                  </mat-select>
+                </mat-form-field>
+                @if (button.action === 'SNOOZE') {
+                  <mat-form-field appearance="outline">
+                    <mat-label>{{ 'reminders.fields.snoozeMinutes' | translate }}</mat-label>
+                    <input
+                      matInput
+                      [id]="'reminder-snooze-' + index"
+                      [name]="'snoozeMinutes-' + index"
+                      type="number"
+                      min="1"
+                      max="10080"
+                      required
+                      [ngModel]="button.snoozeMinutes || 10"
+                      (ngModelChange)="patchButton(index, { snoozeMinutes: $event })"
+                    >
+                  </mat-form-field>
+                }
+                @if (button.action === 'OPEN_URL') {
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>{{ 'reminders.fields.url' | translate }}</mat-label>
+                    <input
+                      matInput
+                      [id]="'reminder-button-url-' + index"
+                      [name]="'buttonUrl-' + index"
+                      type="url"
+                      required
+                      [ngModel]="button.url || ''"
+                      (ngModelChange)="patchButton(index, { url: $event })"
+                    >
+                  </mat-form-field>
+                }
+                @if (draft().buttons.length > 1) {
+                  <button
+                    mat-button
+                    type="button"
+                    [attr.aria-label]="'reminders.removeButton' | translate: { number: index + 1 }"
+                    (click)="removeButton(index)"
+                  >
+                    {{ 'reminders.remove' | translate }}
+                  </button>
+                }
+              </div>
+            }
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="draft().buttons.length >= 3"
+              (click)="addButton()"
+            >
+              {{ 'reminders.addButton' | translate }}
+            </button>
+          </fieldset>
+        }
+
+        <div class="form-actions">
+          <button mat-button type="button" (click)="closeEditor()">
+            {{ 'reminders.close' | translate }}
+          </button>
+          <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
+            {{ (saving() ? 'reminders.saving' : (editingId ? 'reminders.save' : 'reminders.create')) | translate }}
+          </button>
+        </div>
+      </form>
+    </mat-card>
+  }
+
+  <mat-card class="reminder-list-card" appearance="outlined">
+    <div class="section-heading">
+      <div>
+        <h2>{{ 'reminders.list.title' | translate }}</h2>
+        <p>{{ 'reminders.list.subtitle' | translate }}</p>
+      </div>
+    </div>
+
+    <nav class="filter-list" [attr.aria-label]="'reminders.filters.label' | translate">
+      <button mat-button type="button" [attr.aria-pressed]="filter() === 'active'" (click)="filter.set('active')">
+        {{ 'reminders.filters.active' | translate }} <span>{{ activeCount() }}</span>
+      </button>
+      <button mat-button type="button" [attr.aria-pressed]="filter() === 'recurring'" (click)="filter.set('recurring')">
+        {{ 'reminders.filters.recurring' | translate }} <span>{{ recurringCount() }}</span>
+      </button>
+      <button mat-button type="button" [attr.aria-pressed]="filter() === 'attention'" (click)="filter.set('attention')">
+        {{ 'reminders.filters.attention' | translate }} <span>{{ attentionCount() }}</span>
+      </button>
+      <button mat-button type="button" [attr.aria-pressed]="filter() === 'history'" (click)="filter.set('history')">
+        {{ 'reminders.filters.history' | translate }} <span>{{ historyCount() }}</span>
+      </button>
+    </nav>
+
+    @if (loading()) {
+      <p class="empty-state" role="status">{{ 'reminders.loading' | translate }}</p>
+    } @else if (visibleReminders().length === 0) {
+      <div class="empty-state">
+        <strong>
+          {{ (reminders().length === 0 ? 'reminders.empty.noReminders' : 'reminders.empty.noMatches') | translate }}
+        </strong>
+        <span>{{ 'reminders.empty.help' | translate }}</span>
+        @if (reminders().length === 0) {
+          <button mat-stroked-button type="button" (click)="newReminder()">
+            {{ 'reminders.new' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+      <ul class="reminder-list">
+        @for (reminder of visibleReminders(); track reminder.id) {
+          <li>
+            <article class="reminder-row" [class.error-row]="reminder.status === 'ERROR'">
+              <div class="reminder-copy">
+                <div class="reminder-title-row">
+                  <h3>{{ reminder.title }}</h3>
+                  <span
+                    class="status-badge"
+                    [class.status-scheduled]="reminder.status === 'SCHEDULED'"
+                    [class.status-pending]="reminder.status === 'PENDING'"
+                    [class.status-error]="reminder.status === 'ERROR'"
+                    [class.status-delivered]="reminder.status === 'DELIVERED'"
+                    [class.status-cancelled]="reminder.status === 'CANCELLED'"
+                  >
+                    {{ statusLabel(reminder.status) }}
+                  </span>
+                </div>
+                <p>
+                  {{ scheduleLabel(reminder) }} · {{ deliveryLabel(reminder.deliveryMode) }}
+                  @if (reminder.timezone) { · {{ reminder.timezone }} }
+                </p>
+                <small>
+                  {{ (reminder.recurrenceType === 'ONCE' ? 'reminders.list.scheduledFor' : 'reminders.list.nextDelivery') | translate }}
+                  · {{ formatNextDelivery(reminder) }}
+                </small>
+                @if (reminder.buttons.length > 0) {
+                  <small>
+                    {{ 'reminders.list.buttons' | translate }} ·
+                    {{ buttonSummaries(reminder) }}
+                  </small>
+                }
+                @if (reminder.lastError) {
+                  <small class="last-error" role="alert">{{ reminder.lastError }}</small>
+                }
+              </div>
+              <div class="row-actions">
+                @if (reminder.status !== 'PENDING') {
+                  <button mat-stroked-button type="button" (click)="editReminder(reminder)">
+                    {{ 'reminders.edit' | translate }}
+                  </button>
+                }
+                @if (reminder.status === 'SCHEDULED' || reminder.status === 'PENDING' || reminder.status === 'ERROR') {
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="busyId() === reminder.id"
+                    (click)="cancelReminder(reminder)"
+                  >
+                    {{
+                      (busyId() === reminder.id
+                        ? 'reminders.cancelling'
+                        : (reminder.status === 'PENDING' ? 'reminders.stopAfterDialog' : 'reminders.cancel'))
+                        | translate
+                    }}
+                  </button>
+                }
+              </div>
+            </article>
+          </li>
+        }
+      </ul>
+    }
+    <p class="footnote">{{ 'reminders.list.footnote' | translate }}</p>
+  </mat-card>
+</section>

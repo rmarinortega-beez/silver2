@@ -1,0 +1,172 @@
+:host {
+  display: block;
+}
+
+.proposal-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--mat-sys-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.section-heading,
+.proposal-row {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.section-heading h2,
+.proposal-copy h3,
+.decision-dialog h2 {
+  margin: 0;
+}
+
+.section-heading p:not(.eyebrow) {
+  margin: 0.35rem 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.proposal-gate {
+  padding: 0.75rem 1rem;
+  margin: 0;
+  background: color-mix(in srgb, var(--mat-sys-tertiary) 10%, transparent);
+  border-inline-start: 3px solid var(--mat-sys-tertiary);
+}
+
+.proposal-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.proposal-row {
+  padding: 1rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.5rem;
+}
+
+.proposal-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.proposal-type {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--mat-sys-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.proposal-target,
+.proposal-description,
+.decision-dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.proposal-description {
+  white-space: pre-line;
+}
+
+.proposal-before,
+.proposal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  font-size: 0.875rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.proposal-before {
+  padding: 0.75rem;
+  background: color-mix(in srgb, var(--mat-sys-surface-variant) 50%, transparent);
+  border-radius: 0.35rem;
+}
+
+.proposal-copy small {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.decision-dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.75rem;
+}
+
+.decision-dialog:modal,
+.decision-dialog::backdrop {
+  overscroll-behavior: contain;
+}
+
+.decision-dialog::backdrop {
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.decision-dialog form {
+  margin-block-start: 1rem;
+}
+
+.decision-dialog .proposal-actions {
+  justify-content: flex-end;
+}
+
+.decision-summary {
+  margin-block-start: 1rem !important;
+  overflow-wrap: anywhere;
+}
+
+.message {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+}
+
+.error-message {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--mat-sys-error);
+  background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
+}
+
+.empty-state {
+  padding: 1rem;
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+}
+
+@media (width <= 700px) {
+  .section-heading,
+  .proposal-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

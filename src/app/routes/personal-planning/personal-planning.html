@@ -1,0 +1,687 @@
+<section class="planning-page" aria-labelledby="planning-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">{{ 'personalPlanning.eyebrow' | translate }}</p>
+      <h1 id="planning-title">{{ 'personalPlanning.title' | translate }}</h1>
+      <p>{{ 'personalPlanning.description' | translate }}</p>
+    </div>
+    <div class="page-actions">
+      <button mat-stroked-button type="button" (click)="openSettings()">
+        {{ 'personalPlanning.settings.open' | translate }}
+      </button>
+      <button mat-flat-button type="button" (click)="openCreateTask()">
+        {{ 'personalPlanning.tasks.new' | translate }}
+      </button>
+      <button mat-stroked-button type="button" [disabled]="loading()" (click)="refresh()">
+        {{ (loading() ? 'personalPlanning.refreshing' : 'personalPlanning.refresh') | translate }}
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="message error-message" role="alert">
+      <span>{{ error() }}</span>
+      <button mat-button type="button" (click)="refresh()">
+        {{ 'personalPlanning.retry' | translate }}
+      </button>
+    </div>
+  }
+  @if (notice()) {
+    <p class="message success-message" role="status">{{ notice() }}</p>
+  }
+
+  @if (settingsOpen()) {
+    <mat-card class="content-card settings-card" appearance="outlined">
+      <div class="section-heading">
+        <div>
+          <h2>{{ 'personalPlanning.settings.title' | translate }}</h2>
+          <p>{{ 'personalPlanning.settings.description' | translate }}</p>
+        </div>
+        <button mat-button type="button" (click)="closeSettings()">
+          {{ 'personalPlanning.cancel' | translate }}
+        </button>
+      </div>
+      <form
+        aria-labelledby="planning-settings-title"
+        [action]="settingsAction"
+        method="post"
+        (ngSubmit)="savePreferences()"
+      >
+        <h3 id="planning-settings-title" class="visually-hidden">
+          {{ 'personalPlanning.settings.title' | translate }}
+        </h3>
+        <fieldset class="settings-fields">
+          <legend>{{ 'personalPlanning.settings.alertRules' | translate }}</legend>
+          <label>
+            {{ 'personalPlanning.settings.dueSoonDays' | translate }}
+            <input
+              type="number"
+              name="dueSoonDays"
+              min="0"
+              max="365"
+              required
+              [ngModel]="draftSettings().dueSoonDays"
+              (ngModelChange)="updateSettings({ dueSoonDays: $event })"
+            />
+          </label>
+          <label>
+            {{ 'personalPlanning.settings.inactiveDays' | translate }}
+            <input
+              type="number"
+              name="inactiveDays"
+              min="1"
+              max="365"
+              required
+              [ngModel]="draftSettings().inactiveDays"
+              (ngModelChange)="updateSettings({ inactiveDays: $event })"
+            />
+          </label>
+        </fieldset>
+
+        <fieldset class="state-settings">
+          <legend>{{ 'personalPlanning.settings.statuses' | translate }}</legend>
+          <p class="field-help">{{ 'personalPlanning.settings.statusesHelp' | translate }}</p>
+          @for (state of draftStates(); track state.id; let index = $index) {
+            <div class="state-editor-row">
+              <label>
+                <span class="visually-hidden">{{ 'personalPlanning.settings.statusName' | translate }}</span>
+                <input
+                  type="text"
+                  [name]="'stateName-' + state.id"
+                  maxlength="40"
+                  required
+                  [ngModel]="state.name"
+                  (ngModelChange)="updateState(state.id, { name: $event })"
+                  [placeholder]="'personalPlanning.settings.statusName' | translate"
+                />
+              </label>
+              <label>
+                <span class="visually-hidden">{{ 'personalPlanning.settings.statusBehavior' | translate }}</span>
+                <select
+                  [name]="'stateBehavior-' + state.id"
+                  [ngModel]="state.behavior"
+                  (ngModelChange)="updateState(state.id, { behavior: $event })"
+                >
+                  <option value="ACTIVE">{{ 'personalPlanning.settings.behavior.ACTIVE' | translate }}</option>
+                  <option value="PAUSED">{{ 'personalPlanning.settings.behavior.PAUSED' | translate }}</option>
+                  <option value="COMPLETED">{{ 'personalPlanning.settings.behavior.COMPLETED' | translate }}</option>
+                </select>
+              </label>
+              <div class="row-actions">
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="'personalPlanning.settings.moveUp' | translate"
+                  [disabled]="index === 0"
+                  (click)="moveState(state.id, -1)"
+                >↑</button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="'personalPlanning.settings.moveDown' | translate"
+                  [disabled]="index === draftStates().length - 1"
+                  (click)="moveState(state.id, 1)"
+                >↓</button>
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="draftStates().length === 1"
+                  (click)="removeState(state.id)"
+                >{{ 'personalPlanning.settings.removeStatus' | translate }}</button>
+              </div>
+            </div>
+          }
+          <button mat-stroked-button type="button" (click)="addState()">
+            {{ 'personalPlanning.settings.addStatus' | translate }}
+          </button>
+        </fieldset>
+
+        @if (!canSaveSettings()) {
+          <p class="field-help" role="status">{{ 'personalPlanning.settings.validation' | translate }}</p>
+        }
+        <div class="form-actions">
+          <button mat-button type="button" (click)="closeSettings()">
+            {{ 'personalPlanning.cancel' | translate }}
+          </button>
+          <button mat-flat-button type="submit" [disabled]="settingsSaving() || !canSaveSettings()">
+            {{ (settingsSaving() ? 'personalPlanning.saving' : 'personalPlanning.settings.save') | translate }}
+          </button>
+        </div>
+      </form>
+    </mat-card>
+  }
+
+  @if (taskEditorOpen()) {
+    <mat-card class="content-card editor-card" appearance="outlined">
+      <div class="section-heading">
+        <div>
+          <h2>
+            {{ (editingTaskId() ? 'personalPlanning.tasks.editTitle' : 'personalPlanning.tasks.createTitle') | translate }}
+          </h2>
+          <p>{{ 'personalPlanning.tasks.personalOnly' | translate }}</p>
+        </div>
+        <button mat-button type="button" (click)="closeTaskEditor()">
+          {{ 'personalPlanning.cancel' | translate }}
+        </button>
+      </div>
+      <form
+        aria-labelledby="task-editor-title"
+        [action]="taskAction"
+        method="post"
+        (ngSubmit)="saveTask()"
+      >
+        <h3 id="task-editor-title" class="visually-hidden">
+          {{ (editingTaskId() ? 'personalPlanning.tasks.editTitle' : 'personalPlanning.tasks.createTitle') | translate }}
+        </h3>
+        <div class="form-grid">
+          <label class="wide-field">
+            {{ 'personalPlanning.tasks.titleLabel' | translate }}
+            <input
+              autofocus
+              type="text"
+              name="title"
+              maxlength="200"
+              required
+              [ngModel]="taskDraft().title"
+              (ngModelChange)="updateTaskDraft({ title: $event })"
+            />
+          </label>
+          <label class="wide-field">
+            {{ 'personalPlanning.tasks.notes' | translate }}
+            <textarea
+              name="description"
+              rows="3"
+              [ngModel]="taskDraft().description"
+              (ngModelChange)="updateTaskDraft({ description: $event })"
+            ></textarea>
+          </label>
+          <label>
+            {{ 'personalPlanning.tasks.status' | translate }}
+            <select
+              name="state"
+              required
+              [ngModel]="taskDraft().state"
+              (ngModelChange)="updateTaskDraft({ state: $event })"
+            >
+              @for (state of states(); track state.id) {
+                <option [value]="state.id">{{ state.name }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            {{ 'personalPlanning.tasks.priorityLabel' | translate }}
+            <select
+              name="priority"
+              [ngModel]="taskDraft().priority"
+              (ngModelChange)="updateTaskDraft({ priority: $event })"
+            >
+              <option value="URGENT">{{ 'personalPlanning.priority.URGENT' | translate }}</option>
+              <option value="HIGH">{{ 'personalPlanning.priority.HIGH' | translate }}</option>
+              <option value="MEDIUM">{{ 'personalPlanning.priority.MEDIUM' | translate }}</option>
+              <option value="LOW">{{ 'personalPlanning.priority.LOW' | translate }}</option>
+            </select>
+          </label>
+          <label>
+            {{ 'personalPlanning.tasks.planned' | translate }}
+            <input
+              type="date"
+              name="plannedAt"
+              [ngModel]="taskDraft().plannedAt"
+              (ngModelChange)="updateTaskDraft({ plannedAt: $event || null })"
+            />
+          </label>
+          <label>
+            {{ 'personalPlanning.tasks.plannedEnd' | translate }}
+            <input
+              type="date"
+              name="plannedEndAt"
+              [ngModel]="taskDraft().plannedEndAt"
+              (ngModelChange)="updateTaskDraft({ plannedEndAt: $event || null })"
+            />
+          </label>
+          <label>
+            {{ 'personalPlanning.tasks.due' | translate }}
+            <input
+              type="date"
+              name="dueAt"
+              [ngModel]="taskDraft().dueAt"
+              (ngModelChange)="updateTaskDraft({ dueAt: $event || null })"
+            />
+          </label>
+          <label>
+            {{ 'personalPlanning.tasks.order' | translate }}
+            <input
+              type="number"
+              name="order"
+              min="1"
+              step="1"
+              [ngModel]="taskDraft().order"
+              (ngModelChange)="updateTaskNumber('order', $event)"
+            />
+          </label>
+          <label>
+            {{ 'personalPlanning.tasks.project' | translate }}
+            <input
+              type="text"
+              name="projectLabel"
+              maxlength="200"
+              [ngModel]="taskDraft().projectLabel"
+              (ngModelChange)="updateTaskText('projectLabel', $event)"
+            />
+          </label>
+          <label>
+            {{ 'personalPlanning.tasks.repository' | translate }}
+            <input
+              type="text"
+              name="repositoryLabel"
+              maxlength="200"
+              [ngModel]="taskDraft().repositoryLabel"
+              (ngModelChange)="updateTaskText('repositoryLabel', $event)"
+            />
+          </label>
+          <label>
+            {{ 'personalPlanning.tasks.estimate' | translate }}
+            <input
+              type="number"
+              name="estimatedHours"
+              min="0"
+              step="0.25"
+              [ngModel]="taskDraft().estimatedHours"
+              (ngModelChange)="updateTaskNumber('estimatedHours', $event)"
+            />
+          </label>
+          <label>
+            {{ 'personalPlanning.tasks.labels' | translate }}
+            <input
+              type="text"
+              name="labels"
+              [ngModel]="taskLabelsValue()"
+              (ngModelChange)="updateTaskList('labels', $event)"
+            />
+          </label>
+          <label class="wide-field">
+            {{ 'personalPlanning.tasks.dependencies' | translate }}
+            <select
+              multiple
+              name="dependsOnIds"
+              [ngModel]="taskDraft().dependsOnIds"
+              (ngModelChange)="updateTaskDraft({ dependsOnIds: $event })"
+            >
+              @for (task of tasks(); track task.id) {
+                @if (task.id !== editingTaskId()) {
+                  <option [value]="task.id">{{ task.title }}</option>
+                }
+              }
+            </select>
+            <span class="field-help">{{ 'personalPlanning.tasks.dependenciesHelp' | translate }}</span>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button mat-button type="button" (click)="closeTaskEditor()">
+            {{ 'personalPlanning.cancel' | translate }}
+          </button>
+          <button mat-flat-button type="submit" [disabled]="taskSaving()">
+            {{ (taskSaving() ? 'personalPlanning.saving' : editingTaskId() ? 'personalPlanning.tasks.save' : 'personalPlanning.tasks.create') | translate }}
+          </button>
+        </div>
+      </form>
+    </mat-card>
+  }
+
+  <section class="summary-grid" [attr.aria-label]="'personalPlanning.summary.label' | translate">
+    <mat-card appearance="outlined">
+      <span>{{ 'personalPlanning.summary.active' | translate }}</span>
+      <strong>{{ activeCount() }}</strong>
+    </mat-card>
+    <mat-card appearance="outlined">
+      <span>{{ 'personalPlanning.summary.today' | translate }}</span>
+      <strong>{{ plannedTodayCount() }}</strong>
+    </mat-card>
+    <mat-card appearance="outlined">
+      <span>{{ 'personalPlanning.summary.completed' | translate }}</span>
+      <strong>{{ completedCount() }}</strong>
+    </mat-card>
+  </section>
+
+  <mat-card class="content-card" appearance="outlined">
+    <div class="section-heading">
+      <div>
+        <h2>{{ 'personalPlanning.tasks.title' | translate }}</h2>
+        <p>{{ 'personalPlanning.tasks.personalOnly' | translate }}</p>
+      </div>
+      @if (!taskEditorOpen()) {
+        <button mat-stroked-button type="button" (click)="openCreateTask()">
+          {{ 'personalPlanning.tasks.new' | translate }}
+        </button>
+      }
+    </div>
+    <nav class="filter-list" [attr.aria-label]="'personalPlanning.tasks.filters' | translate">
+      <button mat-button type="button" [attr.aria-pressed]="taskView() === 'active'" (click)="taskView.set('active')">
+        {{ 'personalPlanning.tasks.active' | translate }} <span>{{ activeCount() }}</span>
+      </button>
+      <button mat-button type="button" [attr.aria-pressed]="taskView() === 'today'" (click)="taskView.set('today')">
+        {{ 'personalPlanning.tasks.today' | translate }} <span>{{ plannedTodayCount() }}</span>
+      </button>
+      <button mat-button type="button" [attr.aria-pressed]="taskView() === 'unplanned'" (click)="taskView.set('unplanned')">
+        {{ 'personalPlanning.tasks.unplanned' | translate }}
+      </button>
+      <button mat-button type="button" [attr.aria-pressed]="taskView() === 'all'" (click)="taskView.set('all')">
+        {{ 'personalPlanning.tasks.all' | translate }} <span>{{ tasks().length }}</span>
+      </button>
+      <button mat-button type="button" [attr.aria-pressed]="taskView() === 'archived'" (click)="taskView.set('archived')">
+        {{ 'personalPlanning.tasks.archived' | translate }} <span>{{ archivedTasks().length }}</span>
+      </button>
+    </nav>
+
+    @if (loading()) {
+      <p class="empty-state" role="status">{{ 'personalPlanning.loading' | translate }}</p>
+    } @else if (visibleTasks().length === 0) {
+      <div class="empty-state">
+        <p>{{ 'personalPlanning.tasks.empty' | translate }}</p>
+        @if (taskView() !== 'archived') {
+          <button mat-stroked-button type="button" (click)="openCreateTask()">
+            {{ 'personalPlanning.tasks.new' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+      <ul class="task-list">
+        @for (task of visibleTasks(); track task.id) {
+          <li>
+            <article class="task-row">
+              <div class="task-copy">
+                <div class="task-title-row">
+                  @if (task.rallyFormattedId) {
+                    <span class="rally-id">{{ task.rallyFormattedId }}</span>
+                  }
+                  <h3>{{ task.title }}</h3>
+                  <span class="priority" [ngClass]="priorityClass(task.priority)">
+                    {{ priorityLabel(task.priority) }}
+                  </span>
+                </div>
+                @if (task.description) {
+                  <p class="task-description">{{ task.description }}</p>
+                }
+                <div class="task-meta">
+                  <span class="state-chip" [ngClass]="stateClass(task.state)">
+                    {{ stateName(task.state) }}
+                  </span>
+                  <span>{{ sourceLabel(task) }}</span>
+                  @if (task.plannedAt) {
+                    <span>{{ 'personalPlanning.tasks.planned' | translate }} · {{ task.plannedAt }}</span>
+                  }
+                  @if (task.plannedEndAt) {
+                    <span>{{ 'personalPlanning.tasks.plannedEnd' | translate }} · {{ task.plannedEndAt }}</span>
+                  }
+                  @if (task.dueAt) {
+                    <span>{{ 'personalPlanning.tasks.due' | translate }} · {{ task.dueAt }}</span>
+                  }
+                  @if (task.rallyScheduleState) {
+                    <span>{{ 'personalPlanning.source.rallyState' | translate }} · {{ task.rallyScheduleState }}</span>
+                  }
+                  @if (task.projectLabel) {
+                    <span>{{ task.projectLabel }}</span>
+                  }
+                  @if (task.repositoryLabel) {
+                    <span>{{ task.repositoryLabel }}</span>
+                  }
+                  @if (task.estimatedHours !== null) {
+                    <span>{{ task.estimatedHours }}h</span>
+                  }
+                  @for (label of task.labels; track label) {
+                    <span class="label-chip">{{ label }}</span>
+                  }
+                </div>
+              </div>
+              <div class="task-actions">
+                @if (taskView() !== 'archived') {
+                  <label class="compact-control">
+                    <span>{{ 'personalPlanning.tasks.changeStatus' | translate }}</span>
+                    <select
+                      [name]="'task-state-' + task.id"
+                      [ngModel]="task.state"
+                      (ngModelChange)="changeTaskState(task, $event)"
+                    >
+                      @for (state of states(); track state.id) {
+                        <option [value]="state.id">{{ state.name }}</option>
+                      }
+                    </select>
+                  </label>
+                  <button mat-button type="button" (click)="openEditTask(task)">
+                    {{ 'personalPlanning.edit' | translate }}
+                  </button>
+                  <button mat-button type="button" (click)="archiveTask(task)">
+                    {{ 'personalPlanning.tasks.archive' | translate }}
+                  </button>
+                } @else {
+                  <button mat-button type="button" (click)="restoreTask(task)">
+                    {{ 'personalPlanning.tasks.restore' | translate }}
+                  </button>
+                }
+                <button mat-button type="button" (click)="openComments(task)">
+                  {{ 'personalPlanning.tasks.comments' | translate: { count: task.commentCount } }}
+                </button>
+              </div>
+            </article>
+          </li>
+        }
+      </ul>
+    }
+  </mat-card>
+
+  @if (commentsTask(); as task) {
+    <mat-card class="content-card comments-card" appearance="outlined">
+      <div class="section-heading">
+        <div>
+          <h2>{{ 'personalPlanning.comments.title' | translate: { title: task.title } }}</h2>
+          <p>{{ 'personalPlanning.comments.private' | translate }}</p>
+        </div>
+        <button mat-button type="button" (click)="closeComments()">
+          {{ 'personalPlanning.close' | translate }}
+        </button>
+      </div>
+      @if (commentsLoading()) {
+        <p class="empty-state" role="status">{{ 'personalPlanning.comments.loading' | translate }}</p>
+      } @else if (!comments().length) {
+        <p class="empty-state">{{ 'personalPlanning.comments.empty' | translate }}</p>
+      } @else {
+        <ul class="comment-list">
+          @for (comment of comments(); track comment.id) {
+            <li>
+              <article class="comment-row">
+                <div>
+                  <p>{{ comment.body }}</p>
+                  <small>
+                    {{ formatInstant(comment.createdAt) }}
+                    @if (comment.updatedAt !== comment.createdAt) {
+                      · {{ 'personalPlanning.comments.edited' | translate }}
+                    }
+                  </small>
+                </div>
+                <div class="row-actions">
+                  <button mat-button type="button" (click)="startEditComment(comment)">
+                    {{ 'personalPlanning.edit' | translate }}
+                  </button>
+                  <button
+                    mat-button
+                    type="button"
+                    (click)="openDeleteComment(comment, deleteCommentDialog)"
+                  >
+                    {{ 'personalPlanning.delete' | translate }}
+                  </button>
+                </div>
+              </article>
+            </li>
+          }
+        </ul>
+      }
+      <form
+        class="comment-form"
+        aria-labelledby="comment-form-title"
+        [action]="commentsAction()"
+        method="post"
+        (ngSubmit)="saveComment()"
+      >
+        <label id="comment-form-title" for="personal-comment-body">
+          {{ (editingCommentId() ? 'personalPlanning.comments.editLabel' : 'personalPlanning.comments.addLabel') | translate }}
+        </label>
+        <textarea
+          id="personal-comment-body"
+          name="body"
+          rows="3"
+          maxlength="10000"
+          required
+          [ngModel]="commentDraft()"
+          (ngModelChange)="commentDraft.set($event)"
+        ></textarea>
+        <div class="form-actions">
+          @if (editingCommentId()) {
+            <button mat-button type="button" (click)="clearCommentDraft()">
+              {{ 'personalPlanning.cancel' | translate }}
+            </button>
+          }
+          <button mat-flat-button type="submit" [disabled]="commentSaving()">
+            {{ (commentSaving() ? 'personalPlanning.saving' : editingCommentId() ? 'personalPlanning.comments.save' : 'personalPlanning.comments.add') | translate }}
+          </button>
+        </div>
+      </form>
+    </mat-card>
+  }
+
+  <app-personal-task-proposals (taskChanged)="refresh()"></app-personal-task-proposals>
+
+  <mat-card class="content-card" appearance="outlined">
+    <div class="section-heading">
+      <div>
+        <h2>{{ 'personalPlanning.captures.title' | translate }}</h2>
+        <p>{{ 'personalPlanning.captures.description' | translate }}</p>
+      </div>
+    </div>
+    <nav class="filter-list" [attr.aria-label]="'personalPlanning.captures.filters' | translate">
+      <button mat-button type="button" [attr.aria-pressed]="captureView() === 'inbox'" (click)="captureView.set('inbox')">
+        {{ 'personalPlanning.captures.inbox' | translate }} <span>{{ inboxCount() }}</span>
+      </button>
+      <button mat-button type="button" [attr.aria-pressed]="captureView() === 'ideas'" (click)="captureView.set('ideas')">
+        {{ 'personalPlanning.captures.ideas' | translate }}
+      </button>
+      <button mat-button type="button" [attr.aria-pressed]="captureView() === 'dismissed'" (click)="captureView.set('dismissed')">
+        {{ 'personalPlanning.captures.dismissed' | translate }}
+      </button>
+    </nav>
+
+    @if (captureView() === 'inbox') {
+      <form
+        class="capture-form"
+        aria-labelledby="capture-form-title"
+        [action]="captureAction"
+        method="post"
+        (ngSubmit)="createCapture()"
+      >
+        <label id="capture-form-title" for="capture-content">
+          {{ 'personalPlanning.captures.captureLabel' | translate }}
+        </label>
+        <textarea
+          id="capture-content"
+          name="content"
+          rows="3"
+          maxlength="10000"
+          required
+          [ngModel]="captureDraft()"
+          (ngModelChange)="captureDraft.set($event)"
+        ></textarea>
+        <div class="form-actions">
+          <span class="field-help">{{ 'personalPlanning.captures.captureHelp' | translate }}</span>
+          <button mat-flat-button type="submit" [disabled]="captureSaving()">
+            {{ (captureSaving() ? 'personalPlanning.saving' : 'personalPlanning.captures.capture') | translate }}
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (loading()) {
+      <p class="empty-state" role="status">{{ 'personalPlanning.loading' | translate }}</p>
+    } @else if (visibleCaptures().length === 0) {
+      <p class="empty-state">{{ 'personalPlanning.captures.empty' | translate }}</p>
+    } @else {
+      <ul class="capture-list">
+        @for (capture of visibleCaptures(); track capture.id) {
+          <li>
+            <article class="capture-row">
+              <div class="capture-copy">
+                <p class="capture-content">{{ capture.content }}</p>
+                <small>{{ formatInstant(capture.createdAt) }}</small>
+              </div>
+              <span class="state-chip">{{ captureStatusLabel(capture.triageStatus) }}</span>
+              <div class="capture-actions">
+                @if (captureView() === 'inbox' || captureView() === 'ideas') {
+                  <label>
+                    <span class="visually-hidden">{{ 'personalPlanning.captures.taskTitle' | translate }}</span>
+                    <input
+                      type="text"
+                      [name]="'capture-title-' + capture.id"
+                      maxlength="200"
+                      [ngModel]="captureTaskTitle(capture)"
+                      (ngModelChange)="setCaptureTaskTitle(capture.id, $event)"
+                      [placeholder]="'personalPlanning.captures.taskTitle' | translate"
+                    />
+                  </label>
+                  <button
+                    mat-flat-button
+                    type="button"
+                    [disabled]="busyCaptureId() === capture.id"
+                    (click)="classifyCapture(capture, 'TASK')"
+                  >{{ 'personalPlanning.captures.createTask' | translate }}</button>
+                  @if (captureView() === 'inbox') {
+                    <button
+                      mat-button
+                      type="button"
+                      [disabled]="busyCaptureId() === capture.id"
+                      (click)="classifyCapture(capture, 'IDEA')"
+                    >{{ 'personalPlanning.captures.keepIdea' | translate }}</button>
+                  }
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="busyCaptureId() === capture.id"
+                    (click)="dismissCapture(capture)"
+                  >{{ 'personalPlanning.captures.dismiss' | translate }}</button>
+                } @else {
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="busyCaptureId() === capture.id"
+                    (click)="restoreCapture(capture)"
+                  >{{ 'personalPlanning.captures.restore' | translate }}</button>
+                }
+              </div>
+            </article>
+          </li>
+        }
+      </ul>
+    }
+  </mat-card>
+
+  @if (loadedAt()) {
+    <p class="footnote">{{ 'personalPlanning.loadedAt' | translate: { time: loadedAt() } }}</p>
+  }
+
+  <dialog
+    #deleteCommentDialog
+    class="delete-dialog"
+    aria-labelledby="delete-comment-title"
+    (close)="onDeleteDialogClose($event)"
+  >
+    <h2 id="delete-comment-title">{{ 'personalPlanning.comments.confirmDeleteTitle' | translate }}</h2>
+    <p>{{ 'personalPlanning.confirmDeleteComment' | translate }}</p>
+    <form method="dialog" ngNoForm>
+      <div class="form-actions">
+        <button mat-button type="submit" value="cancel" autofocus>
+          {{ 'personalPlanning.cancel' | translate }}
+        </button>
+        <button mat-flat-button type="submit" value="delete">
+          {{ 'personalPlanning.delete' | translate }}
+        </button>
+      </div>
+    </form>
+  </dialog>
+</section>

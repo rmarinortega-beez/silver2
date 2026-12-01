@@ -1,0 +1,93 @@
+<div class="notification-center">
+  <button
+    matIconButton
+    class="notification-trigger"
+    type="button"
+    [attr.aria-label]="
+      notifications.notifications().unreadCount > 0
+        ? ('notifications.openUnread' | translate: { count: notifications.notifications().unreadCount })
+        : ('notifications.open' | translate)
+    "
+    [attr.aria-expanded]="open()"
+    aria-controls="global-notification-panel"
+    (click)="toggle()"
+  >
+    <mat-icon>notifications</mat-icon>
+    @if (notifications.notifications().unreadCount > 0) {
+      <span class="notification-count" aria-hidden="true">
+        {{ notifications.notifications().unreadCount > 99 ? '99+' : notifications.notifications().unreadCount }}
+      </span>
+    }
+  </button>
+
+  @if (open()) {
+    <section
+      id="global-notification-panel"
+      class="notification-panel"
+      aria-labelledby="global-notification-heading"
+    >
+      <header class="notification-panel-header">
+        <div>
+          <h2 id="global-notification-heading">{{ 'notifications.title' | translate }}</h2>
+          <p>{{ 'notifications.subtitle' | translate }}</p>
+        </div>
+        <span>{{ 'notifications.unread' | translate: { count: notifications.notifications().unreadCount } }}</span>
+      </header>
+
+      @if (notifications.unavailable() && notifications.notifications().items.length === 0) {
+        <p class="notification-status" role="status">{{ 'notifications.unavailable' | translate }}</p>
+      } @else {
+        @if (notifications.unavailable()) {
+          <p class="notification-status" role="status">{{ 'notifications.stale' | translate }}</p>
+        }
+        @if (notifications.loading() && notifications.notifications().items.length === 0) {
+          <p class="notification-status" role="status">{{ 'notifications.loading' | translate }}</p>
+        } @else if (notifications.notifications().items.length === 0) {
+          <p class="notification-status">{{ 'notifications.empty' | translate }}</p>
+        } @else {
+          <ul class="notification-list">
+            @for (notification of notifications.notifications().items; track notification.id) {
+              <li class="notification-item" [class.unread]="!notification.readAt">
+                <button
+                  class="notification-summary"
+                  type="button"
+                  [attr.aria-expanded]="expandedId() === notification.id"
+                  (click)="toggleNotification(notification)"
+                >
+                  <span class="notification-unread-dot" aria-hidden="true"></span>
+                  <span class="notification-summary-copy">
+                    <strong>{{ notification.displayId || ('notifications.userStory' | translate) }} · {{ notification.title || ('notifications.untitled' | translate) }}</strong>
+                    <small>
+                      {{ formatDetectedAt(notification.detectedAt) }} ·
+                      {{ 'notifications.changeCount' | translate: { count: notification.changes.length } }}
+                    </small>
+                  </span>
+                  <mat-icon aria-hidden="true">
+                    {{ expandedId() === notification.id ? 'expand_less' : 'expand_more' }}
+                  </mat-icon>
+                </button>
+                @if (expandedId() === notification.id) {
+                  <ul class="notification-changes">
+                    @for (change of notification.changes; track change.field) {
+                      <li>
+                        <strong>{{ change.field }}</strong>
+                        <span class="notification-change-values">
+                          <span>{{ change.from || ('notifications.emptyValue' | translate) }}</span>
+                          <span aria-hidden="true">→</span>
+                          <b>{{ change.to || ('notifications.emptyValue' | translate) }}</b>
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </li>
+            }
+          </ul>
+        }
+      }
+    </section>
+  }
+  <span class="notification-live-region" aria-live="polite" aria-atomic="true">
+    {{ 'notifications.unreadAnnouncement' | translate: { count: notifications.notifications().unreadCount } }}
+  </span>
+</div>
